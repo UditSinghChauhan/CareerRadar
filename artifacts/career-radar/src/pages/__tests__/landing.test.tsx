@@ -100,7 +100,7 @@ describe("LandingPage", () => {
     await renderLanding();
     const footer = within(screen.getByRole("contentinfo"));
     expect(
-      footer.getByRole("link", { name: "Udit Singh Chauhan" }),
+      footer.getByRole("link", { name: "Udit Singh" }),
     ).toHaveAttribute("href", "https://github.com/UditSinghChauhan");
     expect(
       footer.getByRole("link", { name: "Source on GitHub" }),
