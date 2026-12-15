@@ -99,9 +99,10 @@ describe("LandingPage", () => {
   it("credits the designer, links the source and the licence, with no empty portfolio links", async () => {
     await renderLanding();
     const footer = within(screen.getByRole("contentinfo"));
-    expect(
-      footer.getByRole("link", { name: "Udit Singh Chauhan" }),
-    ).toHaveAttribute("href", "https://github.com/UditSinghChauhan");
+    expect(footer.getByRole("link", { name: "Udit Singh" })).toHaveAttribute(
+      "href",
+      "https://github.com/UditSinghChauhan",
+    );
     expect(
       footer.getByRole("link", { name: "Source on GitHub" }),
     ).toHaveAttribute(

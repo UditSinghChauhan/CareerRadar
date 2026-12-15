@@ -642,4 +642,4 @@ In rough order of how much they would change the daily experience:
 
 ## License
 
-MIT © [Udit Singh Chauhan](https://github.com/UditSinghChauhan)
+MIT © [Udit Singh](https://github.com/UditSinghChauhan)
