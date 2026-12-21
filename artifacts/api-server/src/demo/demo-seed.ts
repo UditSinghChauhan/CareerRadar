@@ -12,6 +12,11 @@
  *   two of them today so the day's counter and streak read as in use;
  * - three bookmarks, which make three dream companies.
  *
+ * Postings whose title or employer would not survive the ingest cleanup
+ * (providers/text-quality.ts), or whose employer is unknown, are passed
+ * over: rows stored before that cleanup existed stay in the jobs table
+ * until their next sync, and the demo is the first thing a visitor sees.
+ *
  * It rebuilds the applications and bookmarks when the newest one is older
  * than REFRESH_AFTER_MS, so the dates stay recent and closed postings drop
  * out. Only DEMO_CLERK_USER_ID's rows are ever touched, inside a transaction
@@ -21,6 +26,7 @@ import { and, desc, eq, max, sql } from "drizzle-orm";
 import {
   applicationsTable,
   bookmarksTable,
+  companiesTable,
   db,
   jobDismissalsTable,
   jobsTable,
@@ -28,6 +34,11 @@ import {
   profilesTable,
   settingsTable,
 } from "@workspace/db";
+import {
+  cleanCompanyName,
+  cleanText,
+  UNKNOWN_COMPANY,
+} from "../providers/text-quality";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -152,8 +163,10 @@ export async function ensureDemoAccount(
         id: jobsTable.id,
         companyId: jobsTable.companyId,
         title: jobsTable.title,
+        companyName: companiesTable.name,
       })
       .from(jobsTable)
+      .innerJoin(companiesTable, eq(companiesTable.id, jobsTable.companyId))
       .where(
         and(
           eq(jobsTable.status, "active"),
@@ -165,7 +178,9 @@ export async function ensureDemoAccount(
 
     // The strongest roles stay unapplied, for Today's ten; one role per
     // company, so the board reads as a real search.
-    const pool = distinctByCompany(candidates.slice(KEEP_FOR_QUEUE));
+    const pool = distinctByCompany(
+      candidates.slice(KEEP_FOR_QUEUE).filter(readsClean),
+    );
     const forApplications = pool.slice(0, STAGES.length);
     const forBookmarks = pool.slice(STAGES.length, STAGES.length + BOOKMARKS);
 
@@ -198,6 +213,18 @@ export async function ensureDemoAccount(
     }
     return "seeded";
   });
+}
+
+/** True when the posting would show exactly as stored, with a real employer. */
+export function readsClean(job: {
+  title: string;
+  companyName: string;
+}): boolean {
+  return (
+    cleanText(job.title) === job.title &&
+    job.companyName !== UNKNOWN_COMPANY &&
+    cleanCompanyName(job.companyName) === job.companyName
+  );
 }
 
 /** The batch graduating next summer: a final-year student's. */

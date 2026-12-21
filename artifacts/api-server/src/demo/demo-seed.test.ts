@@ -21,7 +21,7 @@ import {
   profilesTable,
 } from "@workspace/db";
 import { getTestDb, truncateAll, type TestDb } from "../test/pglite";
-import { ensureDemoAccount, REFRESH_AFTER_MS } from "./demo-seed";
+import { ensureDemoAccount, readsClean, REFRESH_AFTER_MS } from "./demo-seed";
 
 const DEMO = "user_demo_account";
 const OTHER = "user_real_student";
@@ -131,6 +131,55 @@ describe("ensureDemoAccount", () => {
     expect(second).toHaveLength(first.length);
   });
 
+  it("passes over postings with a damaged title or a broken employer", async () => {
+    // Stored before the ingest cleanup, and ranked where the board draws
+    // from (just past the roles kept for Today's ten). These are the live
+    // rows that showed on the demo board.
+    const broken = await db
+      .insert(companiesTable)
+      .values([
+        { name: "httpswwwicloudemscomvlog", slug: "httpswwwicloudemscomvlog" },
+        { name: "WordPress \u203a Error", slug: "wordpress-error" },
+        { name: "Unknown Company", slug: "unknown-company" },
+        { name: "Clean Employer", slug: "clean-employer" },
+      ])
+      .returning({ id: companiesTable.id });
+    const titles = [
+      "Support Executive (IT) Freshers",
+      "Software Tester (Manual & Automation)",
+      "Support Engineer",
+      "Data Analyst \u00e2\u0080\u0093 Freshers",
+    ];
+    const bad = await db
+      .insert(jobsTable)
+      .values(
+        broken.map((c, i) => ({
+          companyId: c.id,
+          title: titles[i]!,
+          jobType: "full_time" as const,
+          workMode: "onsite" as const,
+          status: "active" as const,
+          isFresherEligible: true,
+          relevanceScore: 74,
+          postedDate: NOW,
+          sourcePlatform: "adzuna",
+          sourceUrl: `https://example.test/broken/${i}`,
+        })),
+      )
+      .returning({ id: jobsTable.id });
+
+    await ensureDemoAccount(DEMO, NOW);
+    const used = new Set((await appsOf(DEMO)).map((a) => a.jobId));
+    const marked = await db
+      .select({ jobId: bookmarksTable.jobId })
+      .from(bookmarksTable)
+      .where(eq(bookmarksTable.clerkId, DEMO));
+    marked.forEach((m) => used.add(m.jobId));
+
+    expect(bad.filter((j) => used.has(j.id))).toEqual([]);
+    expect(await appsOf(DEMO)).toHaveLength(14);
+  });
+
   it("touches no one else's rows", async () => {
     const [job] = await db
       .select({ id: jobsTable.id })
@@ -159,5 +208,31 @@ describe("ensureDemoAccount", () => {
       .where(eq(profilesTable.clerkId, OTHER));
     expect(other?.name).toBe("Real Student");
     expect(other?.rolePreference).toBeNull();
+  });
+});
+
+describe("readsClean", () => {
+  it("accepts a posting that shows exactly as stored", () => {
+    expect(
+      readsClean({
+        title: "Dev-Ops Intern",
+        companyName: "Heads Up For Tails",
+      }),
+    ).toBe(true);
+  });
+
+  it("rejects a damaged title, a broken employer and an unknown one", () => {
+    expect(
+      readsClean({
+        title: "Support Executive (IT) \u00e2\u0080\u0093 Freshers",
+        companyName: "Seekho",
+      }),
+    ).toBe(false);
+    expect(
+      readsClean({ title: "Intern", companyName: "httpswwwicloudemscomvlog" }),
+    ).toBe(false);
+    expect(
+      readsClean({ title: "Intern", companyName: "Unknown Company" }),
+    ).toBe(false);
   });
 });

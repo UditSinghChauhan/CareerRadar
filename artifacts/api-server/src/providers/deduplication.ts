@@ -10,7 +10,10 @@
  * changes required.
  *
  * Insert  — sourceUrl not in DB for this provider → new posting.
- * Update  — sourceUrl exists but title, location, or deadline changed.
+ * Update  — sourceUrl exists but title, employer, location, work mode,
+ *           deadline or status changed. The employer is tracked so that a
+ *           name repaired by the normalizer moves the posting off a broken
+ *           company row on the next sync (text-quality.ts).
  * Skip    — sourceUrl exists and no tracked field changed.
  *
  * LAST-SEEN STAMPING
@@ -37,6 +40,7 @@ import type { DedupeDecision, DedupeAction } from "./types";
 /** Fields we treat as "change triggers" for an update. */
 const TRACKED_FIELDS = [
   "title",
+  "companyId",
   "location",
   "workMode",
   "deadline",
@@ -92,6 +96,7 @@ export class DeduplicationService {
             id: jobsTable.id,
             sourceUrl: jobsTable.sourceUrl,
             title: jobsTable.title,
+            companyId: jobsTable.companyId,
             location: jobsTable.location,
             workMode: jobsTable.workMode,
             deadline: jobsTable.deadline,
