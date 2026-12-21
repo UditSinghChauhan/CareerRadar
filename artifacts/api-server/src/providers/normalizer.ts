@@ -20,6 +20,13 @@ import { normalizeLocation, toLocationColumns } from "../relevance/location";
 import { classifyJob, toRelevanceColumns } from "../relevance/classifier";
 import { resolveGraduationYear } from "../relevance/graduation-year";
 import type { ProviderJob } from "./types";
+import { slugify } from "../lib/slugify";
+import {
+  cleanCompanyName,
+  cleanLongText,
+  cleanText,
+  UNKNOWN_COMPANY,
+} from "./text-quality";
 
 export type NormalizedJob = InsertJob;
 
@@ -113,7 +120,8 @@ export class JobNormalizer {
    * Returns null if the company slug can't be resolved (unknown, and no
    * companyName was provided to auto-create it).
    */
-  async normalize(job: ProviderJob): Promise<NormalizedJob | null> {
+  async normalize(raw: ProviderJob): Promise<NormalizedJob | null> {
+    const job = cleanProviderText(raw);
     const companyId = await this.resolveCompanyId(
       job.companySlug,
       job.companyName,
@@ -193,6 +201,31 @@ export class JobNormalizer {
       status: "active",
     };
   }
+}
+
+/**
+ * Repair what aggregators hand us before it reaches the board (see
+ * text-quality.ts). When the employer's name changes, the slug follows it,
+ * so the job joins the right company row and never the broken one. Jobs
+ * from pre-seeded companies carry no companyName and keep their slug.
+ */
+export function cleanProviderText(job: ProviderJob): ProviderJob {
+  const cleaned: ProviderJob = {
+    ...job,
+    title: cleanText(job.title),
+    description:
+      job.description === undefined
+        ? undefined
+        : cleanLongText(job.description),
+  };
+  if (job.companyName !== undefined) {
+    const name = cleanCompanyName(job.companyName) ?? UNKNOWN_COMPANY;
+    if (name !== job.companyName) {
+      cleaned.companyName = name;
+      cleaned.companySlug = slugify(name);
+    }
+  }
+  return cleaned;
 }
 
 /** Singleton — shared across the scheduler run. */
