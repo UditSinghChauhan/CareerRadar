@@ -35,8 +35,14 @@
  * by calendar day, covering the whole set every ~3 days. With date_posted=month
  * on every query, a posting missed today is still there in three days.
  *
- * Skipping on the interval is a SUCCESS with zero jobs, not a failure — see the
- * note in metered-interval.ts about why a failure would be actively harmful.
+ * Skipping on the interval is logged as `skipped`, never as a success with zero
+ * jobs. The gate measures from the last logged run, so a skip that counted as
+ * one would restart the 24 hours on every sync and this provider would never
+ * run again.
+ *
+ * If every query fails the run is a failure, so an expired key or an exhausted
+ * quota shows up on the sync status instead of reading as a quiet day. It still
+ * waits out the interval, because failed requests can count against the quota.
  *
  * A short or skipped run cannot cause the Phase 1.5 last-seen sweep to close
  * anything: "jsearch" is in AGGREGATOR_PLATFORMS and closeUnseenJobs disarms on
@@ -45,12 +51,16 @@
  * Multi-company aggregator — a single config entry ("__jsearch__") runs
  * all queries per sync and deduplicates by job_id.
  *
- * If the API key is missing, logs a warning and returns [] — does NOT
- * throw, so a missing key never crashes the scheduler run.
+ * If the API key is missing, the run is skipped with a warning; the scheduler
+ * carries on with the other providers.
  */
 
 import { AbstractProvider } from "../base/provider";
-import type { CompanyProviderConfig, ProviderJob } from "../types";
+import {
+  ProviderSkippedError,
+  type CompanyProviderConfig,
+  type ProviderJob,
+} from "../types";
 import { withRetry, httpGet } from "../retry";
 import { budgetFromEnv } from "../request-budget";
 import {
@@ -107,6 +117,13 @@ export class JSearchProvider extends AbstractProvider {
   readonly displayName = "JSearch (Google Jobs)";
   readonly hasPublicApi = true;
 
+  get minIntervalHours(): number {
+    return intervalHoursFromEnv(
+      "JSEARCH_MIN_INTERVAL_HOURS",
+      DEFAULT_MIN_INTERVAL_HOURS,
+    );
+  }
+
   protected async doFetch(
     _config: CompanyProviderConfig,
   ): Promise<ProviderJob[]> {
@@ -116,14 +133,14 @@ export class JSearchProvider extends AbstractProvider {
       logger.warn(
         "[jsearch:google-jobs-india] JSEARCH_API_KEY not set — skipping JSearch sync.",
       );
-      return [];
+      throw new ProviderSkippedError(
+        "not-configured",
+        "JSEARCH_API_KEY not set",
+      );
     }
 
     // Frequency gate first — before any request is issued.
-    const minIntervalHours = intervalHoursFromEnv(
-      "JSEARCH_MIN_INTERVAL_HOURS",
-      DEFAULT_MIN_INTERVAL_HOURS,
-    );
+    const { minIntervalHours } = this;
     const interval = await decideMeteredRun(this.name, minIntervalHours);
 
     if (!interval.run) {
@@ -139,7 +156,10 @@ export class JSearchProvider extends AbstractProvider {
           "cron fires 4x/day; running every time would exhaust the month in 3 days. " +
           "This is a normal skip, not a failure.",
       );
-      return [];
+      throw new ProviderSkippedError(
+        "too-soon",
+        `Ran less than ${minIntervalHours}h ago`,
+      );
     }
 
     const budget = budgetFromEnv(
@@ -153,6 +173,8 @@ export class JSearchProvider extends AbstractProvider {
 
     const byId = new Map<string, JSearchJob>();
     let queriesAttempted = 0;
+    let requestsAnswered = 0;
+    let lastError: unknown;
 
     outer: for (const query of todaysQueries) {
       for (let page = 1; page <= PAGES_PER_QUERY; page++) {
@@ -183,6 +205,7 @@ export class JSearchProvider extends AbstractProvider {
             },
           );
 
+          requestsAnswered++;
           const jobs = data.data?.jobs ?? [];
           for (const job of jobs) {
             if (!byId.has(job.job_id)) byId.set(job.job_id, job);
@@ -196,6 +219,7 @@ export class JSearchProvider extends AbstractProvider {
         } catch (err) {
           // One bad query shouldn't sink the run, and retrying it further
           // would spend budget that the remaining queries need more.
+          lastError = err;
           logger.warn(
             { err, query, page },
             "[jsearch:google-jobs-india] Query failed — continuing with remaining queries",
@@ -206,6 +230,12 @@ export class JSearchProvider extends AbstractProvider {
         // Polite pause between requests.
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
+    }
+
+    if (requestsAnswered === 0 && lastError !== undefined) {
+      const reason =
+        lastError instanceof Error ? lastError.message : String(lastError);
+      throw new Error(`Every JSearch query failed. Last error: ${reason}`);
     }
 
     logger.info(

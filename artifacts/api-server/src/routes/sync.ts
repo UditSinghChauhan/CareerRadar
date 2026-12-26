@@ -250,7 +250,7 @@ router.post("/sync/provider/:provider", requireOwner, async (req, res) => {
       );
       results.push({
         companySlug: config.companySlug,
-        status: "success",
+        status: result.skipped ? "skipped" : "success",
         jobsFetched: result.rawCount,
         durationMs: result.durationMs,
       });
@@ -293,7 +293,7 @@ router.post(
       res.json({
         providerName,
         companySlug,
-        status: "success",
+        status: result.skipped ? "skipped" : "success",
         jobsFetched: result.rawCount,
         durationMs: result.durationMs,
       });

@@ -1,5 +1,10 @@
 import { logger } from "../../lib/logger";
-import type { CompanyProviderConfig, JobProvider, ProviderJob } from "../types";
+import {
+  ProviderSkippedError,
+  type CompanyProviderConfig,
+  type JobProvider,
+  type ProviderJob,
+} from "../types";
 
 /**
  * AbstractProvider
@@ -70,6 +75,9 @@ export abstract class AbstractProvider implements JobProvider {
 
       return jobs;
     } catch (err) {
+      // The provider has already logged why. Not a failure, so not an error line.
+      if (err instanceof ProviderSkippedError) throw err;
+
       logger.error(
         {
           err,

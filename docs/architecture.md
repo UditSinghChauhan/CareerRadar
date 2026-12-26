@@ -45,7 +45,10 @@ those files are the reason the code is correct and are not to be removed.
 Two providers are metered and are rate-limited by
 `providers/metered-interval.ts` and `providers/request-budget.ts` rather than by
 the scheduler's interval: **Adzuna** (250 requests/day) and **JSearch**
-(200 requests/month).
+(200 requests/month). JSearch runs once a day; the syncs in between throw
+`ProviderSkippedError` and are logged as `skipped`. A provider must never return
+`[]` for a run it did not make: that is logged as a success, and the daily gate
+measures from the last logged run.
 
 Retries live in `providers/retry.ts`. Failures are recorded, never thrown past
 the scheduler — one dead provider must not stop the other 46 configs.

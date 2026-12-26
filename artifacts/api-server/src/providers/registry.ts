@@ -39,12 +39,20 @@ export class ProviderRegistry {
     return Array.from(this.providers.values());
   }
 
-  list(): Array<{ name: string; displayName: string; hasPublicApi: boolean }> {
-    return this.getAll().map(({ name, displayName, hasPublicApi }) => ({
-      name,
-      displayName,
-      hasPublicApi,
-    }));
+  list(): Array<
+    Pick<
+      JobProvider,
+      "name" | "displayName" | "hasPublicApi" | "minIntervalHours"
+    >
+  > {
+    return this.getAll().map(
+      ({ name, displayName, hasPublicApi, minIntervalHours }) => ({
+        name,
+        displayName,
+        hasPublicApi,
+        minIntervalHours,
+      }),
+    );
   }
 
   has(name: string): boolean {

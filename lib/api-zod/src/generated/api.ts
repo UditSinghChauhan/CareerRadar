@@ -37,7 +37,7 @@ export const HealthCheckResponse = zod.object({
   "providers": zod.array(zod.object({
   "name": zod.string(),
   "displayName": zod.string(),
-  "state": zod.enum(['ok', 'stale', 'failing', 'never_run', 'disabled']).describe('`ok` succeeded recently; `stale` has succeeded before but not within two scheduler intervals; `failing` its newest run failed and nothing succeeded after; `never_run` registered and enabled with no log rows; `disabled` no enabled config points at it, which is the expected state of the no-op ToS stubs.'),
+  "state": zod.enum(['ok', 'stale', 'failing', 'never_run', 'disabled']).describe('`ok` succeeded recently; `stale` has succeeded before but not within two scheduler intervals (plus its own minimum interval, for a provider that runs once a day); `failing` its newest run failed and nothing succeeded after; `never_run` registered and enabled with no run on record; `disabled` no enabled config points at it, which is the expected state of the no-op ToS stubs.'),
   "configuredCompanies": zod.number(),
   "lastRunAt": zod.coerce.date().nullable(),
   "lastSuccessAt": zod.coerce.date().nullable(),

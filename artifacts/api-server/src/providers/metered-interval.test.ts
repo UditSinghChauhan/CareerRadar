@@ -20,7 +20,7 @@ import { getTestDb, truncateAll, type TestDb } from "../test/pglite";
 import {
   decideMeteredRun,
   intervalHoursFromEnv,
-  lastSuccessfulRunOf,
+  lastRunOf,
   rotateBy,
 } from "./metered-interval";
 
@@ -100,8 +100,7 @@ describe("decideMeteredRun — JSearch monthly-quota gate", () => {
     expect((await decideMeteredRun("jsearch", 24, NOW)).run).toBe(true);
   });
 
-  it("ignores failed and skipped runs", async () => {
-    // A failed run consumed little quota, so it must not suppress the next one.
+  it("ignores skipped runs, which spent nothing", async () => {
     await log({
       providerName: "jsearch",
       status: "success",
@@ -109,12 +108,23 @@ describe("decideMeteredRun — JSearch monthly-quota gate", () => {
     });
     await log({
       providerName: "jsearch",
-      status: "failure",
+      status: "skipped",
       startedAt: hoursBefore(NOW, 1),
     });
 
     const d = await decideMeteredRun("jsearch", 24, NOW);
     expect(d.run).toBe(true);
+    expect(d.hoursSince).toBeCloseTo(40, 5);
+  });
+
+  it("counts a failed run, whose requests may already have been charged", async () => {
+    await log({
+      providerName: "jsearch",
+      status: "failure",
+      startedAt: hoursBefore(NOW, 1),
+    });
+
+    expect((await decideMeteredRun("jsearch", 24, NOW)).run).toBe(false);
   });
 
   it("is scoped per provider — adzuna's runs do not gate jsearch", async () => {
@@ -151,8 +161,8 @@ describe("decideMeteredRun — JSearch monthly-quota gate", () => {
     expect(d.reason).toBe("disabled");
   });
 
-  it("lastSuccessfulRunOf returns null when the provider has no rows", async () => {
-    expect(await lastSuccessfulRunOf("jsearch")).toBeNull();
+  it("lastRunOf returns null when the provider has no rows", async () => {
+    expect(await lastRunOf("jsearch")).toBeNull();
   });
 });
 

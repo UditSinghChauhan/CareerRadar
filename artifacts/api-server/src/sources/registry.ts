@@ -12,7 +12,7 @@
  * No code in this file needs to be touched.
  */
 
-import { eq, sql, and } from "drizzle-orm";
+import { eq, ne, sql, and } from "drizzle-orm";
 import {
   db,
   companiesTable,
@@ -69,7 +69,7 @@ interface SyncLogRow {
   jobsLastRun: number;
 }
 
-/** Fetch per-source sync stats from the sync log table. */
+/** Fetch per-source sync stats from the sync log table. Skips are not syncs. */
 async function fetchSyncStats(): Promise<Map<string, SyncLogRow>> {
   const rows = await db
     .select({
@@ -97,6 +97,7 @@ async function fetchSyncStats(): Promise<Map<string, SyncLogRow>> {
       `,
     })
     .from(providerSyncLogsTable)
+    .where(ne(providerSyncLogsTable.status, "skipped"))
     .groupBy(
       providerSyncLogsTable.providerName,
       providerSyncLogsTable.companySlug,

@@ -44,7 +44,12 @@ import {
   closeUnseenJobs,
   getMaxAgeDays,
 } from "./staleness";
-import type { SchedulerRunResult, FetchResult } from "./types";
+import {
+  ProviderSkippedError,
+  type FetchResult,
+  type ProviderJob,
+  type SchedulerRunResult,
+} from "./types";
 
 async function writeSyncLog(entry: {
   providerName: string;
@@ -74,6 +79,32 @@ async function writeSyncLog(entry: {
   } catch (err) {
     logger.warn({ err }, "Failed to write sync log to DB — continuing");
   }
+}
+
+/**
+ * Record a run the provider declined to make. No metrics: nothing was fetched,
+ * and "last success" should keep pointing at the last real one.
+ */
+async function recordSkip(
+  config: { providerName: string; companySlug: string },
+  skip: ProviderSkippedError,
+  startedAt: Date,
+): Promise<FetchResult> {
+  await writeSyncLog({
+    providerName: config.providerName,
+    companySlug: config.companySlug,
+    status: "skipped",
+    startedAt,
+  });
+
+  return {
+    companySlug: config.companySlug,
+    providerName: config.providerName,
+    jobs: [],
+    rawCount: 0,
+    durationMs: Date.now() - startedAt.getTime(),
+    skipped: skip.reason,
+  };
 }
 
 const DEFAULT_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
@@ -436,6 +467,11 @@ export class SchedulerService {
           "Provider run complete",
         );
       } catch (err: unknown) {
+        if (err instanceof ProviderSkippedError) {
+          fetchResults.push(await recordSkip(config, err, configRunStartedAt));
+          continue;
+        }
+
         errors++;
         const errorMsg = err instanceof Error ? err.message : String(err);
         metrics.recordFailure(
@@ -563,7 +599,15 @@ export class SchedulerService {
 
     const start = Date.now();
     const runStartedAt = new Date(start);
-    const rawJobs = await provider.fetchJobs(config);
+    let rawJobs: ProviderJob[];
+    try {
+      rawJobs = await provider.fetchJobs(config);
+    } catch (err: unknown) {
+      if (err instanceof ProviderSkippedError) {
+        return recordSkip(config, err, runStartedAt);
+      }
+      throw err;
+    }
 
     const normalizedJobs: NonNullable<
       Awaited<ReturnType<typeof jobNormalizer.normalize>>

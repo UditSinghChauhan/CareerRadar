@@ -24,12 +24,16 @@
  * would never fire. The sync log is the only durable record of when a provider
  * last ran, and it is already written on every run.
  *
+ * That only works while a skip is not written as a run. A provider this gate
+ * turns away must throw ProviderSkippedError, which is logged as `skipped` and
+ * ignored here. Logged as a success, each skip would restart the interval.
+ *
  * FAILS OPEN, like the boot-sync guard: if the lookup throws, the provider
  * runs. A throttle is an optimisation, and an unreachable database is already
  * fatal to the run for other reasons.
  */
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { logger } from "../lib/logger";
 
 export interface IntervalDecision {
@@ -45,15 +49,14 @@ export interface IntervalDecision {
 }
 
 /**
- * Most recent successful run of one provider, across all its configs.
+ * Most recent run of one provider, across all its configs. Skips are not runs.
  *
- * Successful only: a failed run consumed little or no quota and proves nothing
- * about when the provider was last actually exercised, so it must not suppress
- * the next attempt.
+ * Failures count. A metered provider only fails after it has sent requests, and
+ * those can be charged whether or not they were answered, or whether the jobs
+ * they returned were then saved. Retrying on every sync would spend a month's
+ * allowance in under a week, during exactly the outage that caused the failure.
  */
-export async function lastSuccessfulRunOf(
-  providerName: string,
-): Promise<Date | null> {
+export async function lastRunOf(providerName: string): Promise<Date | null> {
   // Imported lazily, on purpose. `@workspace/db` throws at module scope when
   // DATABASE_URL is unset, and this module is reached from
   // providers/registry.ts via the JSearch provider. A top-level import would
@@ -70,7 +73,7 @@ export async function lastSuccessfulRunOf(
     .where(
       and(
         eq(providerSyncLogsTable.providerName, providerName),
-        eq(providerSyncLogsTable.status, "success"),
+        ne(providerSyncLogsTable.status, "skipped"),
       ),
     )
     .orderBy(desc(providerSyncLogsTable.startedAt))
@@ -101,7 +104,7 @@ export async function decideMeteredRun(
 
   let lastRunAt: Date | null;
   try {
-    lastRunAt = await lastSuccessfulRunOf(providerName);
+    lastRunAt = await lastRunOf(providerName);
   } catch (err) {
     logger.warn(
       { err, providerName },
