@@ -98,13 +98,10 @@ beforeEach(async () => {
 
   profile = {
     id: row!.id,
-    name: "Batch User",
     skills: ["TypeScript", "SQL"],
     degree: "B.Tech",
     branch: "IT",
-    college: "NSUT",
     graduationYear: 2027,
-    cgpa: 8.4,
     resumeUrl: null,
   };
 
