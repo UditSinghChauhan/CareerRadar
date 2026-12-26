@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@workspace/db", async () => {
@@ -143,13 +144,29 @@ it("still recognises a posting that a source already brought in", async () => {
   expect(found).toMatchObject({ duplicate: true, job: { id: shared!.id } });
 });
 
-it("alerts nobody else about it", async () => {
-  await db
-    .insert(savedSearchesTable)
-    .values(
-      [MINE, OTHER].map((clerkId) => ({ clerkId, name: "All", filters: {} })),
-    );
+it("alerts nobody about it, its owner included", async () => {
+  await db.insert(savedSearchesTable).values(
+    [MINE, OTHER].map((clerkId) => ({
+      clerkId,
+      name: "All",
+      filters: {},
+      createdAt: new Date(0),
+    })),
+  );
+  const [captured] = await db
+    .select()
+    .from(jobsTable)
+    .where(eq(jobsTable.id, jobId));
+  const { id: _, capturedBy: __, ...posting } = captured!;
+  const [shared] = await db
+    .insert(jobsTable)
+    .values({ ...posting, sourceUrl: "https://example.test/shared" })
+    .returning();
+
   await generateNotifications();
   const rows = await testDb.query.notificationsTable.findMany();
-  expect(rows.map((r) => r.clerkId)).not.toContain(OTHER);
+  expect(rows.map((r) => [r.clerkId, r.relatedJobId]).sort()).toEqual([
+    [MINE, shared!.id],
+    [OTHER, shared!.id],
+  ]);
 });

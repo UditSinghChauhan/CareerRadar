@@ -101,9 +101,11 @@ turns from day to day.
   Works with **no API key**: Gemini is used when `GEMINI_API_KEY` is set, and
   deterministic heuristics otherwise, with the dialog saying which ran.
 - **Search:** Postgres full-text over title, description, requirements and
-  skills, server-side pagination, saved searches.
-- **Notifications:** deadline reminders at 72h and 24h, new-job alerts against
-  saved searches, deduplicated so six-hourly passes do not repeat themselves.
+  skills, with server-side pagination.
+- **Job alerts:** set the filters on the Jobs page and press **Alert me**. After
+  each six-hourly sync, the ten best new matches show in the bell, and a click
+  opens that job. In the app only, no email.
+- **Deadline reminders:** in the bell, 72h and 24h before a saved job closes.
 - **AI match scores:** a 0 to 100 fit score on the card and, in the application
   drawer, the skills this posting wants that your profile does not show. Scores
   are computed once and stored, so opening the same job again costs nothing;

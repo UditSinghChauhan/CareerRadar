@@ -21,6 +21,7 @@ import {
   companiesTable,
   jobsTable,
   notificationsTable,
+  profilesTable,
   savedSearchesTable,
 } from "@workspace/db";
 import { getTestDb, truncateAll, type TestDb } from "../test/pglite";
@@ -373,13 +374,20 @@ describe("notification generator", () => {
     async function saveSearch(
       filters: Record<string, unknown> = { jobType: "internship" },
       clerkId = CLERK_ID,
+      createdAt = new Date(NOW.getTime() - 30 * 24 * 60 * 60 * 1000),
     ) {
       const [row] = await db
         .insert(savedSearchesTable)
-        .values({ clerkId, name: "Internships", filters })
+        .values({ clerkId, name: "Internships", filters, createdAt })
         .returning();
       return row;
     }
+
+    const HOUR = 60 * 60 * 1000;
+    const insertMatch = (title: string, createdAt: Date) =>
+      insertJob({ title, relevanceScore: 90, createdAt });
+    const announced = async (clerkId = CLERK_ID) =>
+      (await notificationsFor(clerkId)).map((n) => n.title.split(" at ")[0]);
 
     it("announces a high-scoring job that matches a saved search", async () => {
       const search = await saveSearch();
@@ -394,10 +402,11 @@ describe("notification generator", () => {
       expect(report.newJobAlerts).toBe(1);
       const [row] = await notificationsFor();
       expect(row.type).toBe("new_job");
-      expect(row.title).toBe('New match for "Internships"');
-      expect(row.message).toContain("Great Match");
+      expect(row.title).toBe("Great Match at Acme Corp");
+      expect(row.metadata).toMatchObject({ savedSearchId: search.id });
+      expect(row.message).toBe("New match for Internships");
       expect(row.relatedJobId).toBe(jobId);
-      expect(row.dedupeKey).toBe(`new_job:${search.id}:${jobId}`);
+      expect(row.dedupeKey).toBe(`new_job:${jobId}`);
     });
 
     it("stays silent about a job below the threshold", async () => {
@@ -485,6 +494,103 @@ describe("notification generator", () => {
 
       expect(await notificationsFor(CLERK_ID)).toHaveLength(0);
       expect(await notificationsFor(OTHER_CLERK_ID)).toHaveLength(1);
+    });
+
+    it("leaves out the jobs that were already there when the alert was made", async () => {
+      await saveSearch(
+        undefined,
+        undefined,
+        new Date(NOW.getTime() - 2 * HOUR),
+      );
+      await insertMatch("Already Listed", new Date(NOW.getTime() - 3 * HOUR));
+      await insertMatch("Arrived Since", new Date(NOW.getTime() - HOUR));
+
+      await generateNotifications(NOW);
+
+      expect(await announced()).toEqual(["Arrived Since"]);
+    });
+
+    it("does not bring back an alert the student cleared", async () => {
+      await saveSearch();
+      await insertMatch("Cleared", new Date(NOW.getTime() - HOUR));
+      await generateNotifications(NOW);
+      await db.delete(notificationsTable);
+
+      const nextPass = new Date(NOW.getTime() + 6 * HOUR);
+      await insertMatch("Newer", new Date(NOW.getTime() + HOUR));
+      await generateNotifications(nextPass);
+
+      expect(await announced()).toEqual(["Newer"]);
+    });
+
+    it("announces a job once when two of a student's alerts match it", async () => {
+      await saveSearch({ jobType: "internship" });
+      await saveSearch({});
+      await insertMatch("Matches Both", new Date(NOW.getTime() - HOUR));
+
+      await generateNotifications(NOW);
+
+      expect(await announced()).toEqual(["Matches Both"]);
+    });
+
+    it("keeps going when one student's alert cannot run", async () => {
+      // Older filters than the route now accepts must not silence everybody.
+      await saveSearch({}, OTHER_CLERK_ID);
+      await saveSearch(
+        { companyId: "not-a-uuid" },
+        CLERK_ID,
+        new Date(NOW.getTime() - HOUR),
+      );
+      await insertMatch("Still Sent", new Date(NOW.getTime() - HOUR));
+
+      await generateNotifications(NOW);
+
+      expect(await announced(OTHER_CLERK_ID)).toEqual(["Still Sent"]);
+    });
+
+    it("says nothing about a job the student has already applied to", async () => {
+      await saveSearch();
+      const jobId = await insertMatch(
+        "Applied Already",
+        new Date(NOW.getTime() - HOUR),
+      );
+      await db
+        .insert(applicationsTable)
+        .values({ clerkId: CLERK_ID, jobId, status: "applied" });
+
+      await generateNotifications(NOW);
+
+      expect(await announced()).toEqual([]);
+    });
+
+    it("follows the student's batch as it is now", async () => {
+      await saveSearch({ isFresherEligible: true });
+      const [profile] = await db
+        .insert(profilesTable)
+        .values({
+          clerkId: CLERK_ID,
+          name: "S",
+          email: "s@example.test",
+          graduationYear: 2026,
+        })
+        .returning();
+      const forBatch = async (title: string, year: number) => {
+        const id = await insertMatch(title, new Date(NOW.getTime() - HOUR));
+        await db
+          .update(jobsTable)
+          .set({ eligibleBatch: [year] })
+          .where(eq(jobsTable.id, id));
+      };
+      await forBatch("For 2026", 2026);
+      await forBatch("For 2027", 2027);
+      await db
+        .update(profilesTable)
+        .set({ graduationYear: 2027 })
+        .where(eq(profilesTable.id, profile!.id));
+
+      await generateNotifications(NOW);
+
+      expect(await announced()).toEqual(["For 2027"]);
     });
 
     it("does nothing at all when nobody has a saved search", async () => {

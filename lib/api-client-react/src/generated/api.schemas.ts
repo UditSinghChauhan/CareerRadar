@@ -1087,7 +1087,72 @@ export interface BookmarkInput {
   jobId: string;
 }
 
-export type SavedSearchFilters = { [key: string]: unknown };
+export type SavedSearchFiltersJobType = typeof SavedSearchFiltersJobType[keyof typeof SavedSearchFiltersJobType];
+
+
+export const SavedSearchFiltersJobType = {
+  internship: 'internship',
+  full_time: 'full_time',
+} as const;
+
+export type SavedSearchFiltersWorkModesItem = typeof SavedSearchFiltersWorkModesItem[keyof typeof SavedSearchFiltersWorkModesItem];
+
+
+export const SavedSearchFiltersWorkModesItem = {
+  remote: 'remote',
+  hybrid: 'hybrid',
+  onsite: 'onsite',
+} as const;
+
+export type SavedSearchFiltersRelevanceTrackItem = typeof SavedSearchFiltersRelevanceTrackItem[keyof typeof SavedSearchFiltersRelevanceTrackItem];
+
+
+export const SavedSearchFiltersRelevanceTrackItem = {
+  internship: 'internship',
+  new_grad: 'new_grad',
+  early_career: 'early_career',
+  not_relevant: 'not_relevant',
+} as const;
+
+/**
+ * The part of `GET /jobs` that says which jobs match. Same names, same meaning. Anything else is dropped.
+ */
+export interface SavedSearchFilters {
+  /** @maxLength 200 */
+  search?: string;
+  companyId?: string;
+  jobType?: SavedSearchFiltersJobType;
+  /** @maxItems 3 */
+  workModes?: SavedSearchFiltersWorkModesItem[];
+  /**
+     * @maxItems 20
+     * @items.maxLength 60
+     */
+  locations?: string[];
+  isIndia?: boolean;
+  isFresherEligible?: boolean;
+  /** @maxItems 4 */
+  relevanceTrack?: SavedSearchFiltersRelevanceTrackItem[];
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  minRelevanceScore?: number;
+  /** @maxItems 10 */
+  batches?: number[];
+  /**
+     * @maxItems 20
+     * @items.maxLength 60
+     */
+  branches?: string[];
+  /**
+     * @maxItems 20
+     * @items.maxLength 60
+     */
+  skills?: string[];
+  /** @maxLength 60 */
+  sourcePlatform?: string;
+}
 
 export interface SavedSearch {
   id: string;
@@ -1099,11 +1164,13 @@ export interface SavedSearch {
   updatedAt?: string | null;
 }
 
-export type SavedSearchInputFilters = { [key: string]: unknown };
-
 export interface SavedSearchInput {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
   name: string;
-  filters: SavedSearchInputFilters;
+  filters: SavedSearchFilters;
 }
 
 export type NotificationType = typeof NotificationType[keyof typeof NotificationType];

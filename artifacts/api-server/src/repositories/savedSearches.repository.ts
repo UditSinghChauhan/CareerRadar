@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import {
   db,
   savedSearchesTable,
@@ -44,9 +44,46 @@ export const savedSearchesRepository = {
     return row ?? null;
   },
 
-  async create(data: InsertSavedSearch): Promise<SavedSearch> {
-    const [row] = await db.insert(savedSearchesTable).values(data).returning();
-    return row;
+  /**
+   * Runs `work` with one student's alerts, one request at a time, so a double
+   * click cannot create the same alert twice or go past the limit.
+   */
+  async withLock<T>(
+    clerkId: string,
+    work: (alerts: {
+      all: () => SavedSearch[];
+      insert: (
+        data: Pick<InsertSavedSearch, "name" | "filters">,
+      ) => Promise<SavedSearch>;
+    }) => Promise<T>,
+  ): Promise<T> {
+    return db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${`alerts:${clerkId}`}))`,
+      );
+      const existing = await tx
+        .select()
+        .from(savedSearchesTable)
+        .where(eq(savedSearchesTable.clerkId, clerkId));
+      return work({
+        all: () => existing,
+        insert: async (data) => {
+          const [row] = await tx
+            .insert(savedSearchesTable)
+            .values({ clerkId, ...data })
+            .returning();
+          return row!;
+        },
+      });
+    });
+  },
+
+  /** Records how far an alert has looked, so the next pass starts there. */
+  async markChecked(id: string, at: Date): Promise<void> {
+    await db
+      .update(savedSearchesTable)
+      .set({ updatedAt: at })
+      .where(eq(savedSearchesTable.id, id));
   },
 
   async delete(id: string, clerkId: string): Promise<boolean> {

@@ -59,8 +59,8 @@ export function PrivacyPage() {
             </li>
             <li>
               What you do here: applications with their notes, contacts and
-              dates, bookmarks, jobs you captured or dismissed, reminders, and
-              your settings.
+              dates, bookmarks, jobs you captured or dismissed, job alerts,
+              reminders, and your settings.
             </li>
             <li>
               Your browser keeps you signed in and remembers light or dark mode.

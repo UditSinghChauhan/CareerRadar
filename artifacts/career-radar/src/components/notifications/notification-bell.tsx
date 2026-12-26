@@ -85,20 +85,24 @@ export function badgeLabel(count: number): string {
 /**
  * Where clicking a notification goes.
  *
- * NOT a per-job deep link. There is no `/jobs/:id` route and no `?job=` param
- * on the Jobs page, and inventing one is Phase 7/9 work, not this phase's — a
- * link to a URL the router does not handle is worse than a link to the right
- * list. So each type goes to the page where its subject already lives: a
- * deadline reminder is about something in the tracker, a new-job alert is
- * about something in the feed. Anything else (a `system` message) is not a
- * link at all.
+ * Each type goes to the page where its subject already lives: a deadline
+ * reminder is about something in the tracker, and a new match is on the Jobs
+ * page, which puts that job first and the rest of its alert after it.
+ * Anything else (a `system` message) is not a link at all.
  */
 export function destinationFor(notification: Notification): string | null {
   switch (notification.type) {
     case "deadline_reminder":
       return "/applications";
-    case "new_job":
-      return "/jobs";
+    case "new_job": {
+      const alertId = notification.metadata?.["savedSearchId"];
+      const params = new URLSearchParams();
+      if (typeof alertId === "string") params.set("alert", alertId);
+      if (notification.relatedJobId) {
+        params.set("job", notification.relatedJobId);
+      }
+      return params.has("alert") ? `/jobs?${params}` : "/jobs";
+    }
     default:
       return null;
   }
@@ -330,8 +334,9 @@ export function NotificationBell() {
           </div>
         ) : notifications.length === 0 ? (
           <p className="px-3 py-10 text-center text-xs text-muted-foreground">
-            Nothing yet. Deadline reminders appear here three days and one day
-            before a saved job closes.
+            Nothing yet. Reminders appear here three days and one day before a
+            saved job closes, and so do new jobs that match your alerts. Make
+            one with Alert me on the Jobs page.
           </p>
         ) : (
           <ScrollArea className="max-h-96">

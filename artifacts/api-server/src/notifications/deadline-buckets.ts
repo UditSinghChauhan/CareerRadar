@@ -51,6 +51,7 @@ export function deadlineDedupeKey(jobId: string, bucketId: string): string {
   return `deadline:${jobId}:${bucketId}`;
 }
 
-export function newJobDedupeKey(savedSearchId: string, jobId: string): string {
-  return `new_job:${savedSearchId}:${jobId}`;
+/** One per job, so two alerts that both match it announce it once. */
+export function newJobDedupeKey(jobId: string): string {
+  return `new_job:${jobId}`;
 }

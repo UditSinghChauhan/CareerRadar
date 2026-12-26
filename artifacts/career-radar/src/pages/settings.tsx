@@ -239,11 +239,12 @@ export function SettingsPage() {
 
                 <div className="space-y-1.5 rounded-lg border p-4">
                   <p className="text-base font-medium leading-none">
-                    Deadline reminders
+                    Reminders and job alerts
                   </p>
                   <p className="text-sm text-muted-foreground">
                     In the bell at the top, three days and one day before a job
-                    you saved closes. CareerRadar does not send email.
+                    you saved closes, and when a new job matches one of your
+                    alerts. CareerRadar does not send email.
                   </p>
                 </div>
 

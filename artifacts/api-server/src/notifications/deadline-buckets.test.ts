@@ -70,13 +70,11 @@ describe("dedupe keys", () => {
     );
   });
 
-  it("differ per saved search, so two searches both matching one job both fire", () => {
-    expect(newJobDedupeKey("search_a", "job_1")).not.toBe(
-      newJobDedupeKey("search_b", "job_1"),
-    );
+  it("differ per job", () => {
+    expect(newJobDedupeKey("job_1")).not.toBe(newJobDedupeKey("job_2"));
   });
 
   it("never collide between the two kinds", () => {
-    expect(deadlineDedupeKey("x", "24h")).not.toBe(newJobDedupeKey("x", "24h"));
+    expect(deadlineDedupeKey("x", "24h")).not.toBe(newJobDedupeKey("x"));
   });
 });

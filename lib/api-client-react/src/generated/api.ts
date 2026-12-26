@@ -3049,7 +3049,7 @@ export const getListSavedSearchesUrl = () => {
 }
 
 /**
- * @summary List user's saved searches
+ * @summary List the caller's job alerts, newest first
  */
 export const listSavedSearches = async ( options?: RequestInit): Promise<SavedSearch[]> => {
 
@@ -3096,7 +3096,7 @@ export type ListSavedSearchesQueryError = ErrorType<void>
 
 
 /**
- * @summary List user's saved searches
+ * @summary List the caller's job alerts, newest first
  */
 
 export function useListSavedSearches<TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorType<void>>(
@@ -3126,7 +3126,8 @@ export const getCreateSavedSearchUrl = () => {
 }
 
 /**
- * @summary Save a search
+ * A saved search is a job alert: after each scheduled sync, new jobs that match its filters are announced in the bell. Asking for an alert the caller already has returns that one with 200.
+ * @summary Create a job alert
  */
 export const createSavedSearch = async (savedSearchInput: SavedSearchInput, options?: RequestInit): Promise<SavedSearch> => {
 
@@ -3174,7 +3175,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateSavedSearchMutationError = ErrorType<void>
 
     /**
- * @summary Save a search
+ * @summary Create a job alert
  */
 export const useCreateSavedSearch = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSavedSearch>>, TError,{data: BodyType<SavedSearchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}

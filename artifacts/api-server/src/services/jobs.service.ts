@@ -92,7 +92,11 @@ export const jobsService = {
    */
   async list(
     rawQuery: Record<string, unknown>,
-    options: { clerkId?: string | null } = {},
+    options: {
+      clerkId?: string | null;
+      /** Leave out the caller's own captures. */
+      sharedOnly?: boolean;
+    } = {},
   ) {
     // Resolved here rather than in the repository so the repository stays a
     // pure query builder.
@@ -134,7 +138,7 @@ export const jobsService = {
       branches: parseList(rawQuery.branches),
       skills: parseList(rawQuery.skills),
       sourcePlatform: (rawQuery.sourcePlatform as string) || undefined,
-      viewerClerkId: options.clerkId ?? null,
+      viewerClerkId: options.sharedOnly ? null : (options.clerkId ?? null),
       // Like dismissals, only meaningful for a signed-in caller: an anonymous
       // one has no applications, so there is nothing to hide.
       excludeAppliedForClerkId:

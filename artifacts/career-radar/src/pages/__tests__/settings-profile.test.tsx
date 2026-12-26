@@ -63,7 +63,9 @@ describe("Profile", () => {
 describe("Settings", () => {
   it("offers no control for email, which is never sent", async () => {
     show(<SettingsPage />);
-    expect(await screen.findByText("Deadline reminders")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Reminders and job alerts"),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByText("Alert days")).toBeNull();
   });

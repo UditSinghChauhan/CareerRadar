@@ -5,9 +5,13 @@
  * CareerRadar API — personal placement OS for CS students
  * OpenAPI spec version: 0.2.0
  */
-import type { SavedSearchInputFilters } from './savedSearchInputFilters';
+import type { SavedSearchFilters } from './savedSearchFilters';
 
 export interface SavedSearchInput {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
   name: string;
-  filters: SavedSearchInputFilters;
+  filters: SavedSearchFilters;
 }
