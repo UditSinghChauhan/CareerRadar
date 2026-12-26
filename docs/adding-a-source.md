@@ -178,7 +178,7 @@ A successful result looks like:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `status: "pending"` | Scheduler hasn't run yet | Trigger `POST /api/sync/all` or restart server |
+| `status: "pending"` | Scheduler hasn't run yet | Trigger `POST /api/sync/all` as the owner (`OWNER_CLERK_USER_ID`) or restart server |
 | `status: "failing"` | Last sync returned an error | Check `lastError` field; re-verify endpoint with `curl` |
 | Jobs fetched but `jobsInDb: 0` | Company slug not in DB | Complete Step 5 |
 | `WARN: Skipping job — companySlug not found in DB` | Same as above | Complete Step 5 |

@@ -59,7 +59,9 @@ describe("providers routes — CR-002 auth gate on POST endpoints", () => {
     mockRunOne.mockReset();
   });
 
+  /** The owner: every route here is theirs alone (requireOwner.test.ts). */
   function authed() {
+    vi.stubEnv("OWNER_CLERK_USER_ID", "user_123");
     mockGetAuth.mockReturnValue({ userId: "user_123" } as unknown as ReturnType<
       typeof getAuth
     >);

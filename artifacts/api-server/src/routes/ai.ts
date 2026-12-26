@@ -197,7 +197,7 @@ router.get("/ai/jobs/:id/match", requireAuth, async (req, res) => {
 // NO CLERK, DELIBERATELY — same reasoning as POST /api/sync/cron: a CI runner
 // has no browser session cookie. The gate is the shared `x-cron-secret` header,
 // compared in constant time. An operator who wants to run it by hand uses
-// POST /api/admin/score-jobs, which is Clerk-authenticated.
+// POST /api/admin/score-jobs, which is for the owner only.
 //
 // THE RUN IS CLAMPED TO WHAT IS LEFT OF THE DAILY BUDGET, not refused when the
 // budget is low: scoring 12 more jobs is better than scoring none, and the

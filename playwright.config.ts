@@ -77,7 +77,7 @@ export default defineConfig({
   // server — that message is the feature.
   webServer: [
     {
-      command: "pnpm --filter @workspace/api-server run dev",
+      command: "node e2e/api-server.mjs",
       url: `http://localhost:${API_PORT}/api/healthz`,
       // PORT must be pinned per server. dotenv above puts the root .env's
       // PORT=8080 on this process, and both children would inherit it —

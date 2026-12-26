@@ -1,9 +1,8 @@
 /**
  * Admin Routes
  * ─────────────
- * Operator-facing endpoints. Authenticated with a Clerk session like every
- * other non-machine route — this is a single-user tool, so "admin" means the
- * signed-in owner rather than a role.
+ * Operator-facing endpoints, for the deployment's owner only
+ * (middlewares/requireOwner.ts).
  *
  * POST /api/admin/verify-providers — live health audit of every provider config
  * POST /api/admin/backfill-location — recompute the normalised location columns
@@ -16,7 +15,7 @@
  */
 
 import { Router } from "express";
-import { requireAuth } from "../middlewares/requireAuth";
+import { requireOwner } from "../middlewares/requireOwner";
 import { renderReport, runVerification } from "../providers/verify";
 import {
   backfillLocations,
@@ -42,7 +41,7 @@ const router = Router();
 // Pass ?format=markdown to get the exact text written to docs/provider-health.md,
 // which is how the committed report is regenerated without a shell on the box.
 
-router.post("/admin/verify-providers", requireAuth, async (req, res) => {
+router.post("/admin/verify-providers", requireOwner, async (req, res) => {
   try {
     const { results, summary } = await runVerification();
 
@@ -76,7 +75,7 @@ router.post("/admin/verify-providers", requireAuth, async (req, res) => {
 // that decides whether the tables need another pass is the unknown share of
 // active rows, and the operator reading this has no other way to see it.
 
-router.post("/admin/backfill-location", requireAuth, async (req, res) => {
+router.post("/admin/backfill-location", requireOwner, async (req, res) => {
   const dryRun = req.query["dryRun"] === "true";
   try {
     const report = await backfillLocations({ dryRun });
@@ -109,7 +108,7 @@ router.post("/admin/backfill-location", requireAuth, async (req, res) => {
 // the top-N active titles by score with their signals — the ranking the
 // operator sanity-checks after a rules change.
 
-router.post("/admin/backfill-relevance", requireAuth, async (req, res) => {
+router.post("/admin/backfill-relevance", requireOwner, async (req, res) => {
   const dryRun = req.query["dryRun"] === "true";
   const topRaw = Number(req.query["top"]);
   const topN =
@@ -139,7 +138,7 @@ router.post("/admin/backfill-relevance", requireAuth, async (req, res) => {
 //
 // Unlike /admin/verify-providers this makes no outbound requests at all.
 
-router.post("/admin/generate-notifications", requireAuth, async (req, res) => {
+router.post("/admin/generate-notifications", requireOwner, async (req, res) => {
   const report = await generateNotifications();
   if (report.error) {
     // generateNotifications never throws — it returns the failure. Surfaced as
@@ -169,7 +168,7 @@ router.post("/admin/generate-notifications", requireAuth, async (req, res) => {
 // ?limit=N      score at most N jobs (1–200); default 50.
 // ?dryRun=true  report which jobs WOULD be scored and make no requests at all.
 
-router.post("/admin/score-jobs", requireAuth, async (req, res) => {
+router.post("/admin/score-jobs", requireOwner, async (req, res) => {
   try {
     const report = await runBatchScoringForOwner({
       ...(parseLimit(req.query["limit"]) !== undefined && {
