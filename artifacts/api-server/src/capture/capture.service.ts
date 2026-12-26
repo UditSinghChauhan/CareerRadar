@@ -23,12 +23,13 @@
  *                `jobsService.create`) and `sourcePlatform: "manual"`.
  */
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, jobsTable } from "@workspace/db";
 import { slugify } from "../lib/slugify";
 import { logger } from "../lib/logger";
 import { companiesRepository } from "../repositories/companies.repository";
 import { jobsRepository } from "../repositories/jobs.repository";
+import { visibleTo } from "../repositories/visible-jobs";
 import { jobsService } from "../services/jobs.service";
 import { extractWithGemini, isAIAvailable } from "./gemini-extract";
 import { parseCaptureText } from "./parse-text";
@@ -152,29 +153,32 @@ export const captureService = {
   },
 
   /**
-   * Turn a confirmed draft into a row.
+   * Turn a confirmed draft into a row only this student sees.
    *
    * `sourcePlatform` is set here, not taken from the caller: a manual capture is
    * a manual capture, and letting a client claim it came from Greenhouse would
    * put the row inside the reach of `closeUnseenJobs`.
    */
-  async confirm(input: {
-    title: string;
-    companyName: string;
-    location?: string | null;
-    workMode?: "remote" | "hybrid" | "onsite" | null;
-    jobType?: "internship" | "full_time" | null;
-    stipend?: number | null;
-    salaryMin?: number | null;
-    salaryMax?: number | null;
-    currency?: string | null;
-    deadline?: string | null;
-    requiredSkills?: string[] | null;
-    description?: string | null;
-    requirements?: string | null;
-    applyUrl?: string | null;
-    sourceUrl?: string | null;
-  }) {
+  async confirm(
+    clerkId: string,
+    input: {
+      title: string;
+      companyName: string;
+      location?: string | null;
+      workMode?: "remote" | "hybrid" | "onsite" | null;
+      jobType?: "internship" | "full_time" | null;
+      stipend?: number | null;
+      salaryMin?: number | null;
+      salaryMax?: number | null;
+      currency?: string | null;
+      deadline?: string | null;
+      requiredSkills?: string[] | null;
+      description?: string | null;
+      requirements?: string | null;
+      applyUrl?: string | null;
+      sourceUrl?: string | null;
+    },
+  ) {
     const sourceUrl = input.sourceUrl?.trim() || input.applyUrl?.trim() || null;
 
     // Re-capturing something already in the table is the common accident — the
@@ -191,7 +195,9 @@ export const captureService = {
       const [existing] = await db
         .select({ id: jobsTable.id, status: jobsTable.status })
         .from(jobsTable)
-        .where(eq(jobsTable.sourceUrl, sourceUrl))
+        // Somebody else's capture of the same posting stays theirs: matching it
+        // here would hand over the text they pasted.
+        .where(and(eq(jobsTable.sourceUrl, sourceUrl), visibleTo(clerkId)))
         .limit(1);
 
       if (existing) {
@@ -242,6 +248,7 @@ export const captureService = {
       applyUrl: input.applyUrl?.trim() || sourceUrl || undefined,
       sourceUrl: sourceUrl || undefined,
       sourcePlatform: MANUAL_SOURCE_PLATFORM,
+      capturedBy: clerkId,
       status: "active",
     });
 

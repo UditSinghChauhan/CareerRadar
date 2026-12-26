@@ -82,7 +82,11 @@ const CLERK_ID = "user_columns_spec";
  * cannot be quietly excluded from both the payload and this baseline without the
  * exclusion being visible.
  */
-const JOB_COLUMNS_NEVER_EXPOSED = ["searchVector", "relevanceByBatch"] as const;
+const JOB_COLUMNS_NEVER_EXPOSED = [
+  "searchVector",
+  "relevanceByBatch",
+  "capturedBy", // a Clerk id
+] as const;
 
 function withoutInternalColumns<T extends Record<string, unknown>>(job: T) {
   const copy = { ...job };

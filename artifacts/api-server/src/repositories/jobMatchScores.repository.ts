@@ -12,6 +12,7 @@ import {
   jobMatchScoresTable,
   jobsTable,
   companiesTable,
+  profilesTable,
   type JobMatchScore,
 } from "@workspace/db";
 import { studentScore } from "../relevance/student-score";
@@ -193,6 +194,11 @@ export const jobMatchScoresRepository = {
         and(
           eq(jobsTable.status, "active"),
           eq(jobsTable.isFresherEligible, true),
+          // `visibleTo`, for a caller that knows the profile, not the Clerk id.
+          sql`(${jobsTable.capturedBy} is null or ${jobsTable.capturedBy} = (
+            select ${profilesTable.clerkId} from ${profilesTable}
+            where ${profilesTable.id} = ${profileId}
+          ))`,
           or(
             isNull(jobMatchScoresTable.id),
             isNull(jobMatchScoresTable.profileFingerprint),

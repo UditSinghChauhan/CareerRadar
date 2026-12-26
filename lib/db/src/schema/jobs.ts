@@ -116,6 +116,12 @@ export const jobsTable = pgTable(
     applyUrl: text("apply_url"),
     sourcePlatform: text("source_platform"),
     sourceUrl: text("source_url"),
+    /**
+     * The student who pasted this job in with Capture; only they see it. NULL
+     * for a job from a source, which everybody sees. Every read that shows or
+     * counts jobs goes through `visibleTo` (repositories/visible-jobs.ts).
+     */
+    capturedBy: text("captured_by"),
     postedDate: timestamp("posted_date", { withTimezone: true }),
     status: jobStatusEnum("status").notNull().default("active"),
 

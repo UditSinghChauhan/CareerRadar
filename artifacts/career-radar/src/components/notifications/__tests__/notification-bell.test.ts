@@ -68,7 +68,14 @@ describe("destinationFor", () => {
     );
   });
 
-  it("sends a new-job alert to the feed", () => {
+  it("sends a new match to that job, among the rest of its alert", () => {
+    expect(
+      destinationFor({
+        ...notification("new_job"),
+        relatedJobId: "job_1",
+        metadata: { savedSearchId: "alert_1" },
+      }),
+    ).toBe("/jobs?alert=alert_1&job=job_1");
     expect(destinationFor(notification("new_job"))).toBe("/jobs");
   });
 

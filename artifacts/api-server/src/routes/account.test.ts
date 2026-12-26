@@ -41,13 +41,19 @@ let url: string;
 let db: Awaited<ReturnType<typeof getTestDb>>;
 const profileIds: Record<string, string> = {};
 
-async function addStudent(clerkId: string, jobId: string) {
+async function addStudent(clerkId: string, jobId: string, companyId: string) {
   const [profile] = await db
     .insert(profilesTable)
     .values({ clerkId, name: clerkId, email: `${clerkId}@example.test` })
     .returning({ id: profilesTable.id });
   const profileId = (profileIds[clerkId] = profile!.id);
   await db.insert(settingsTable).values({ clerkId });
+  await db.insert(jobsTable).values({
+    companyId,
+    title: `captured by ${clerkId}`,
+    jobType: "internship",
+    capturedBy: clerkId,
+  });
   await db
     .insert(applicationsTable)
     .values({ clerkId, jobId, notes: `note by ${clerkId}` });
@@ -80,8 +86,9 @@ async function rowsOf(clerkId: string) {
   for (const table of Object.values(schema)) {
     if (!is(table, PgTable)) continue;
     const columns = getTableColumns(table) as Record<string, PgColumn>;
-    const [column, value] = columns["clerkId"]
-      ? [columns["clerkId"], clerkId]
+    const byClerkId = columns["clerkId"] ?? columns["capturedBy"];
+    const [column, value] = byClerkId
+      ? [byClerkId, clerkId]
       : [columns["profileId"], profileIds[clerkId]!];
     if (!column) continue;
     counts[getTableName(table)] = await db.$count(table, eq(column, value));
@@ -122,8 +129,8 @@ beforeEach(async () => {
       sourceUrl: "https://example.test/job",
     } as typeof jobsTable.$inferInsert)
     .returning({ id: jobsTable.id });
-  await addStudent("user_leaving", job!.id);
-  await addStudent("user_staying", job!.id);
+  await addStudent("user_leaving", job!.id, company!.id);
+  await addStudent("user_staying", job!.id, company!.id);
 });
 
 // If this fails on a table you just added, a student's rows in it are neither
@@ -151,6 +158,9 @@ it("exports the student's own records and nobody else's", async () => {
   for (const key of ["bookmarks", "dismissedJobs", "aiMatches"]) {
     expect(data[key], key).toMatchObject([{ job }]);
   }
+  expect(data["capturedJobs"]).toMatchObject([
+    { title: "captured by user_leaving", company: "Acme" },
+  ]);
   expect(data["savedSearches"]).toMatchObject([{ name: "Remote" }]);
   expect(data["notifications"]).toMatchObject([{ title: "Closes tomorrow" }]);
 });
@@ -163,7 +173,8 @@ it("deletes every row and the sign-in, and leaves other students alone", async (
     expect(count, table).toBe(0);
   }
   expect(await rowsOf("user_staying")).toEqual(others);
-  expect(await db.$count(jobsTable)).toBe(1);
+  // The shared job and the other student's capture.
+  expect(await db.$count(jobsTable)).toBe(2);
   expect(clerk.deleteUser).toHaveBeenCalledExactlyOnceWith("user_leaving");
 });
 

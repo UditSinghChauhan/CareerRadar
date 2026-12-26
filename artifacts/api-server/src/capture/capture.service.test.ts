@@ -241,7 +241,7 @@ describe("captureService.confirm", () => {
   };
 
   it("creates the company when it does not exist yet", async () => {
-    const { job } = await captureService.confirm(draft);
+    const { job } = await captureService.confirm("user_student", draft);
     const [company] = await db
       .select()
       .from(companiesTable)
@@ -251,14 +251,17 @@ describe("captureService.confirm", () => {
   });
 
   it("reuses an existing company rather than creating a near-duplicate", async () => {
-    await captureService.confirm(draft);
-    await captureService.confirm({ ...draft, sourceUrl: `${LINKEDIN_URL}-2` });
+    await captureService.confirm("user_student", draft);
+    await captureService.confirm("user_student", {
+      ...draft,
+      sourceUrl: `${LINKEDIN_URL}-2`,
+    });
     const companies = await db.select().from(companiesTable);
     expect(companies).toHaveLength(1);
   });
 
   it('stamps sourcePlatform "manual" and ignores anything the caller claims', async () => {
-    const { job } = await captureService.confirm(draft);
+    const { job } = await captureService.confirm("user_student", draft);
     expect(job.sourcePlatform).toBe(MANUAL_SOURCE_PLATFORM);
     // "manual" is in neither AGGREGATOR_PLATFORMS nor any provider's own
     // platform, so the Phase 1.5 sweeps cannot reach this row.
@@ -267,7 +270,7 @@ describe("captureService.confirm", () => {
   });
 
   it("runs the §2.0 location normalizer on the confirmed row", async () => {
-    const { job } = await captureService.confirm(draft);
+    const { job } = await captureService.confirm("user_student", draft);
     expect(job.locationCity).toBe("Gurugram");
     expect(job.locationRegion).toBe("Haryana");
     expect(job.locationCountry).toBe("IN");
@@ -277,7 +280,7 @@ describe("captureService.confirm", () => {
   });
 
   it("leaves isIndia null — never false — for a location it cannot place", async () => {
-    const { job } = await captureService.confirm({
+    const { job } = await captureService.confirm("user_student", {
       ...draft,
       location: "Somewhere Unrecognisable",
       sourceUrl: `${LINKEDIN_URL}-unknown`,
@@ -286,7 +289,7 @@ describe("captureService.confirm", () => {
   });
 
   it("runs the §2.1 classifier on the confirmed row", async () => {
-    const { job } = await captureService.confirm(draft);
+    const { job } = await captureService.confirm("user_student", draft);
     expect(job.relevanceTrack).toBe("internship");
     expect(job.isFresherEligible).toBe(true);
     expect(job.seniorityExcluded).toBe(false);
@@ -296,7 +299,7 @@ describe("captureService.confirm", () => {
   });
 
   it("classifies a senior title as not relevant, the same as an ingested one", async () => {
-    const { job } = await captureService.confirm({
+    const { job } = await captureService.confirm("user_student", {
       ...draft,
       title: "Senior Staff Engineer",
       jobType: "full_time",
@@ -307,10 +310,10 @@ describe("captureService.confirm", () => {
   });
 
   it("returns the existing row instead of a duplicate when the sourceUrl repeats", async () => {
-    const first = await captureService.confirm(draft);
+    const first = await captureService.confirm("user_student", draft);
     expect(first.duplicate).toBe(false);
 
-    const second = await captureService.confirm({
+    const second = await captureService.confirm("user_student", {
       ...draft,
       title: "Retyped Title",
     });
@@ -323,7 +326,7 @@ describe("captureService.confirm", () => {
   });
 
   it("reopens a closed row instead of returning one the app will not show", async () => {
-    const first = await captureService.confirm(draft);
+    const first = await captureService.confirm("user_student", draft);
     await db
       .update(jobsTable)
       .set({ status: "closed" })
@@ -331,7 +334,7 @@ describe("captureService.confirm", () => {
 
     // The sweeps close on evidence that can be stale; the user pasting the
     // posting today is fresher evidence than either sweep.
-    const second = await captureService.confirm(draft);
+    const second = await captureService.confirm("user_student", draft);
     expect(second.duplicate).toBe(true);
     expect(second.job.id).toBe(first.job.id);
     expect(second.job.status).toBe("active");
@@ -341,14 +344,20 @@ describe("captureService.confirm", () => {
   });
 
   it("matches on the applyUrl when no sourceUrl was given", async () => {
-    const first = await captureService.confirm({ ...draft, sourceUrl: null });
-    const second = await captureService.confirm({ ...draft, sourceUrl: null });
+    const first = await captureService.confirm("user_student", {
+      ...draft,
+      sourceUrl: null,
+    });
+    const second = await captureService.confirm("user_student", {
+      ...draft,
+      sourceUrl: null,
+    });
     expect(second.duplicate).toBe(true);
     expect(second.job.id).toBe(first.job.id);
   });
 
   it("saves a job with no URL at all", async () => {
-    const { job, duplicate } = await captureService.confirm({
+    const { job, duplicate } = await captureService.confirm("user_student", {
       title: "Backend Intern",
       companyName: "Zeta Suite",
       applyUrl: null,
@@ -360,7 +369,7 @@ describe("captureService.confirm", () => {
   });
 
   it("defaults an unspecified draft to an active onsite internship in INR", async () => {
-    const { job } = await captureService.confirm({
+    const { job } = await captureService.confirm("user_student", {
       title: "Intern",
       companyName: "Zeta Suite",
     });

@@ -436,8 +436,8 @@ describe("closing soon", () => {
       .insert(jobsTable)
       .values([role("SDE 1", true), role("Engineering Manager", false)]);
 
-    const jobs = await jobsRepository.findClosingSoon(7);
+    const jobs = await jobsRepository.findClosingSoon(7, null);
     expect(jobs.map((j) => j.title)).toEqual(["SDE 1"]);
-    expect(await jobsRepository.countClosingSoon(7)).toBe(1);
+    expect(await jobsRepository.countClosingSoon(7, null)).toBe(1);
   });
 });

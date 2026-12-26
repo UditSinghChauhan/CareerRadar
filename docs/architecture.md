@@ -94,6 +94,10 @@ to that batch's whole score and reason. Reads go through
 `relevance/student-score.ts`, which picks the signed-in student's entry and
 falls back to the shared score.
 
+A non-software title keeps its track but scores at most 40, so it never ranks
+above a software role. A title that names a coding job is software whatever
+the product is for ("Software Development Engineer, Payroll").
+
 Current distribution over the 4,512 active rows: `not_relevant` 2,403,
 `internship` 1,226, `early_career` 500, `new_grad` 383.
 
@@ -339,8 +343,8 @@ when no key is configured, and never issues its request in that case.
 | HTTP shape and status codes | Supertest-style route tests with the service mocked |
 | The thing the user actually does | Playwright against both dev servers, signed in through Clerk's ticket strategy |
 
-941 unit tests across 48 files, plus 10 Playwright specs (an eleventh regenerates the
-README screenshots and is skipped by default).
+The unit suites run on every pull request, and so do the Playwright specs, except the
+one that regenerates the README screenshots, which is skipped by default.
 
 The rule the PGlite suites exist to enforce: a mocked `db` can only prove that
 a function was called with some object, which is exactly the test that stays

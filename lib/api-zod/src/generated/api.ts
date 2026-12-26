@@ -1772,13 +1772,54 @@ export const DeleteBookmarkResponse = zod.void()
 
 
 /**
- * @summary List user's saved searches
+ * @summary List the caller's job alerts, newest first
  */
+export const listSavedSearchesResponseFiltersSearchMax = 200;
+
+export const listSavedSearchesResponseFiltersWorkModesMax = 3;
+
+export const listSavedSearchesResponseFiltersLocationsItemMax = 60;
+
+export const listSavedSearchesResponseFiltersLocationsMax = 20;
+
+export const listSavedSearchesResponseFiltersRelevanceTrackMax = 4;
+
+export const listSavedSearchesResponseFiltersMinRelevanceScoreMin = 0;
+export const listSavedSearchesResponseFiltersMinRelevanceScoreMax = 100;
+
+export const listSavedSearchesResponseFiltersBatchesMax = 10;
+
+export const listSavedSearchesResponseFiltersBranchesItemMax = 60;
+
+export const listSavedSearchesResponseFiltersBranchesMax = 20;
+
+export const listSavedSearchesResponseFiltersSkillsItemMax = 60;
+
+export const listSavedSearchesResponseFiltersSkillsMax = 20;
+
+export const listSavedSearchesResponseFiltersSourcePlatformMax = 60;
+
+
+
 export const ListSavedSearchesResponseItem = zod.object({
   "id": zod.string(),
   "clerkId": zod.string(),
   "name": zod.string(),
-  "filters": zod.record(zod.string(), zod.unknown()),
+  "filters": zod.object({
+  "search": zod.string().max(listSavedSearchesResponseFiltersSearchMax).optional(),
+  "companyId": zod.string().uuid().optional(),
+  "jobType": zod.enum(['internship', 'full_time']).optional(),
+  "workModes": zod.array(zod.enum(['remote', 'hybrid', 'onsite'])).max(listSavedSearchesResponseFiltersWorkModesMax).optional(),
+  "locations": zod.array(zod.string().max(listSavedSearchesResponseFiltersLocationsItemMax)).max(listSavedSearchesResponseFiltersLocationsMax).optional(),
+  "isIndia": zod.boolean().optional(),
+  "isFresherEligible": zod.boolean().optional(),
+  "relevanceTrack": zod.array(zod.enum(['internship', 'new_grad', 'early_career', 'not_relevant'])).max(listSavedSearchesResponseFiltersRelevanceTrackMax).optional(),
+  "minRelevanceScore": zod.number().min(listSavedSearchesResponseFiltersMinRelevanceScoreMin).max(listSavedSearchesResponseFiltersMinRelevanceScoreMax).optional(),
+  "batches": zod.array(zod.number()).max(listSavedSearchesResponseFiltersBatchesMax).optional(),
+  "branches": zod.array(zod.string().max(listSavedSearchesResponseFiltersBranchesItemMax)).max(listSavedSearchesResponseFiltersBranchesMax).optional(),
+  "skills": zod.array(zod.string().max(listSavedSearchesResponseFiltersSkillsItemMax)).max(listSavedSearchesResponseFiltersSkillsMax).optional(),
+  "sourcePlatform": zod.string().max(listSavedSearchesResponseFiltersSourcePlatformMax).optional()
+}).describe('The part of `GET \/jobs` that says which jobs match. Same names, same meaning. Anything else is dropped.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date().nullish()
 })
@@ -1786,18 +1827,103 @@ export const ListSavedSearchesResponse = zod.array(ListSavedSearchesResponseItem
 
 
 /**
- * @summary Save a search
+ * A saved search is a job alert: after each scheduled sync, new jobs that match its filters are announced in the bell. Asking for an alert the caller already has returns that one with 200.
+ * @summary Create a job alert
  */
+export const createSavedSearchBodyNameMax = 160;
+
+export const createSavedSearchBodyFiltersSearchMax = 200;
+
+export const createSavedSearchBodyFiltersWorkModesMax = 3;
+
+export const createSavedSearchBodyFiltersLocationsItemMax = 60;
+
+export const createSavedSearchBodyFiltersLocationsMax = 20;
+
+export const createSavedSearchBodyFiltersRelevanceTrackMax = 4;
+
+export const createSavedSearchBodyFiltersMinRelevanceScoreMin = 0;
+export const createSavedSearchBodyFiltersMinRelevanceScoreMax = 100;
+
+export const createSavedSearchBodyFiltersBatchesMax = 10;
+
+export const createSavedSearchBodyFiltersBranchesItemMax = 60;
+
+export const createSavedSearchBodyFiltersBranchesMax = 20;
+
+export const createSavedSearchBodyFiltersSkillsItemMax = 60;
+
+export const createSavedSearchBodyFiltersSkillsMax = 20;
+
+export const createSavedSearchBodyFiltersSourcePlatformMax = 60;
+
+
+
 export const CreateSavedSearchBody = zod.object({
-  "name": zod.string(),
-  "filters": zod.record(zod.string(), zod.unknown())
+  "name": zod.string().min(1).max(createSavedSearchBodyNameMax),
+  "filters": zod.object({
+  "search": zod.string().max(createSavedSearchBodyFiltersSearchMax).optional(),
+  "companyId": zod.string().uuid().optional(),
+  "jobType": zod.enum(['internship', 'full_time']).optional(),
+  "workModes": zod.array(zod.enum(['remote', 'hybrid', 'onsite'])).max(createSavedSearchBodyFiltersWorkModesMax).optional(),
+  "locations": zod.array(zod.string().max(createSavedSearchBodyFiltersLocationsItemMax)).max(createSavedSearchBodyFiltersLocationsMax).optional(),
+  "isIndia": zod.boolean().optional(),
+  "isFresherEligible": zod.boolean().optional(),
+  "relevanceTrack": zod.array(zod.enum(['internship', 'new_grad', 'early_career', 'not_relevant'])).max(createSavedSearchBodyFiltersRelevanceTrackMax).optional(),
+  "minRelevanceScore": zod.number().min(createSavedSearchBodyFiltersMinRelevanceScoreMin).max(createSavedSearchBodyFiltersMinRelevanceScoreMax).optional(),
+  "batches": zod.array(zod.number()).max(createSavedSearchBodyFiltersBatchesMax).optional(),
+  "branches": zod.array(zod.string().max(createSavedSearchBodyFiltersBranchesItemMax)).max(createSavedSearchBodyFiltersBranchesMax).optional(),
+  "skills": zod.array(zod.string().max(createSavedSearchBodyFiltersSkillsItemMax)).max(createSavedSearchBodyFiltersSkillsMax).optional(),
+  "sourcePlatform": zod.string().max(createSavedSearchBodyFiltersSourcePlatformMax).optional()
+}).describe('The part of `GET \/jobs` that says which jobs match. Same names, same meaning. Anything else is dropped.')
 })
+
+export const createSavedSearchResponseFiltersSearchMax = 200;
+
+export const createSavedSearchResponseFiltersWorkModesMax = 3;
+
+export const createSavedSearchResponseFiltersLocationsItemMax = 60;
+
+export const createSavedSearchResponseFiltersLocationsMax = 20;
+
+export const createSavedSearchResponseFiltersRelevanceTrackMax = 4;
+
+export const createSavedSearchResponseFiltersMinRelevanceScoreMin = 0;
+export const createSavedSearchResponseFiltersMinRelevanceScoreMax = 100;
+
+export const createSavedSearchResponseFiltersBatchesMax = 10;
+
+export const createSavedSearchResponseFiltersBranchesItemMax = 60;
+
+export const createSavedSearchResponseFiltersBranchesMax = 20;
+
+export const createSavedSearchResponseFiltersSkillsItemMax = 60;
+
+export const createSavedSearchResponseFiltersSkillsMax = 20;
+
+export const createSavedSearchResponseFiltersSourcePlatformMax = 60;
+
+
 
 export const CreateSavedSearchResponse = zod.object({
   "id": zod.string(),
   "clerkId": zod.string(),
   "name": zod.string(),
-  "filters": zod.record(zod.string(), zod.unknown()),
+  "filters": zod.object({
+  "search": zod.string().max(createSavedSearchResponseFiltersSearchMax).optional(),
+  "companyId": zod.string().uuid().optional(),
+  "jobType": zod.enum(['internship', 'full_time']).optional(),
+  "workModes": zod.array(zod.enum(['remote', 'hybrid', 'onsite'])).max(createSavedSearchResponseFiltersWorkModesMax).optional(),
+  "locations": zod.array(zod.string().max(createSavedSearchResponseFiltersLocationsItemMax)).max(createSavedSearchResponseFiltersLocationsMax).optional(),
+  "isIndia": zod.boolean().optional(),
+  "isFresherEligible": zod.boolean().optional(),
+  "relevanceTrack": zod.array(zod.enum(['internship', 'new_grad', 'early_career', 'not_relevant'])).max(createSavedSearchResponseFiltersRelevanceTrackMax).optional(),
+  "minRelevanceScore": zod.number().min(createSavedSearchResponseFiltersMinRelevanceScoreMin).max(createSavedSearchResponseFiltersMinRelevanceScoreMax).optional(),
+  "batches": zod.array(zod.number()).max(createSavedSearchResponseFiltersBatchesMax).optional(),
+  "branches": zod.array(zod.string().max(createSavedSearchResponseFiltersBranchesItemMax)).max(createSavedSearchResponseFiltersBranchesMax).optional(),
+  "skills": zod.array(zod.string().max(createSavedSearchResponseFiltersSkillsItemMax)).max(createSavedSearchResponseFiltersSkillsMax).optional(),
+  "sourcePlatform": zod.string().max(createSavedSearchResponseFiltersSourcePlatformMax).optional()
+}).describe('The part of `GET \/jobs` that says which jobs match. Same names, same meaning. Anything else is dropped.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date().nullish()
 })
@@ -1807,7 +1933,7 @@ export const CreateSavedSearchResponse = zod.object({
  * @summary Delete a saved search
  */
 export const DeleteSavedSearchParams = zod.object({
-  "id": zod.coerce.string()
+  "id": zod.coerce.string().uuid()
 })
 
 export const DeleteSavedSearchResponse = zod.void()

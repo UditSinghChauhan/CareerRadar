@@ -30,7 +30,7 @@ up to a minute.</sub>
 
 - **Problem:** thousands of postings are active at once, about half of them open to a fresher. Nobody can read that every morning, so whatever is at the top of a list is what gets applied to.
 - **What it does:** pulls postings from public ATS and job-board APIs, decides which a final-year student can apply to, and hands over ten a day, ranked, with the reason for each. It also tracks every application from saved to offer.
-- **Stack:** React 18 + Vite, Express 5 on Node 22, PostgreSQL 16 with Drizzle, Clerk, an OpenAPI-generated contract; Vitest, PGlite and Playwright.
+- **Stack:** React 19 + Vite, Express 5 on Node 22, PostgreSQL 16 with Drizzle, Clerk, an OpenAPI-generated contract; Vitest, PGlite and Playwright.
 
 ## Contents
 
@@ -101,9 +101,11 @@ turns from day to day.
   Works with **no API key**: Gemini is used when `GEMINI_API_KEY` is set, and
   deterministic heuristics otherwise, with the dialog saying which ran.
 - **Search:** Postgres full-text over title, description, requirements and
-  skills, server-side pagination, saved searches.
-- **Notifications:** deadline reminders at 72h and 24h, new-job alerts against
-  saved searches, deduplicated so six-hourly passes do not repeat themselves.
+  skills, with server-side pagination.
+- **Job alerts:** set the filters on the Jobs page and press **Alert me**. After
+  each six-hourly sync, the ten best new matches show in the bell, and a click
+  opens that job. In the app only, no email.
+- **Deadline reminders:** in the bell, 72h and 24h before a saved job closes.
 - **AI match scores:** a 0 to 100 fit score on the card and, in the application
   drawer, the skills this posting wants that your profile does not show. Scores
   are computed once and stored, so opening the same job again costs nothing;
@@ -246,7 +248,7 @@ API code. It prints the time each step was reached.
 
 | Layer | |
 | --- | --- |
-| Frontend | React 18, Vite, Wouter, TanStack Query, Radix UI + shadcn/ui, Tailwind CSS v4 |
+| Frontend | React 19, Vite, Wouter, TanStack Query, Radix UI + shadcn/ui, Tailwind CSS v4 |
 | Backend | Express 5, Node 22, TypeScript 5.9 |
 | Database | PostgreSQL 16, Drizzle ORM (never Prisma) |
 | Auth | Clerk, with **session cookies**; no bearer tokens in browser code |

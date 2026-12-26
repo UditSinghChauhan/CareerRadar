@@ -270,8 +270,8 @@ export function CaptureDialog({
           </DialogTitle>
           <DialogDescription>
             Paste the link and the job description. Nothing is fetched from the
-            site; only what you paste here is read. A job you save joins the
-            list everyone sees, so leave out private details.
+            site; only what you paste here is read. Only you see the job you
+            save.
           </DialogDescription>
         </DialogHeader>
 

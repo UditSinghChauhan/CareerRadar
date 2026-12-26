@@ -1200,7 +1200,7 @@ paths:
     get:
       operationId: listSavedSearches
       tags: [saved-searches]
-      summary: List user's saved searches
+      summary: List the caller's job alerts, newest first
       security:
         - clerkAuth: []
       responses:
@@ -1217,7 +1217,11 @@ paths:
     post:
       operationId: createSavedSearch
       tags: [saved-searches]
-      summary: Save a search
+      summary: Create a job alert
+      description: >-
+        A saved search is a job alert: after each scheduled sync, new jobs
+        that match its filters are announced in the bell. Asking for an alert
+        the caller already has returns that one with 200.
       security:
         - clerkAuth: []
       requestBody:
@@ -1227,12 +1231,20 @@ paths:
             schema:
               $ref: "#/components/schemas/SavedSearchInput"
       responses:
+        "200":
+          description: The caller already has this alert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSearch"
         "201":
           description: Saved search created
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SavedSearch"
+        "409":
+          description: The caller has as many alerts as one student may have
         "401":
           description: Unauthorized
 
@@ -1249,11 +1261,14 @@ paths:
           required: true
           schema:
             type: string
+            format: uuid
       responses:
         "204":
           description: Deleted
         "401":
           description: Unauthorized
+        "404":
+          description: The caller has no such alert
 
   # ─── AI Matching ──────────────────────────────────────────────────────────────
 
@@ -2719,8 +2734,7 @@ components:
         name:
           type: string
         filters:
-          type: object
-          additionalProperties: true
+          $ref: "#/components/schemas/SavedSearchFilters"
         createdAt:
           type: string
           format: date-time
@@ -2728,15 +2742,78 @@ components:
           type: ["string", "null"]
           format: date-time
 
+    SavedSearchFilters:
+      type: object
+      description: >-
+        The part of `GET /jobs` that says which jobs match. Same names, same
+        meaning. Anything else is dropped.
+      properties:
+        search:
+          type: string
+          maxLength: 200
+        companyId:
+          type: string
+          format: uuid
+        jobType:
+          type: string
+          enum: [internship, full_time]
+        workModes:
+          type: array
+          maxItems: 3
+          items:
+            type: string
+            enum: [remote, hybrid, onsite]
+        locations:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 60
+        isIndia:
+          type: boolean
+        isFresherEligible:
+          type: boolean
+        relevanceTrack:
+          type: array
+          maxItems: 4
+          items:
+            type: string
+            enum: [internship, new_grad, early_career, not_relevant]
+        minRelevanceScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+        batches:
+          type: array
+          maxItems: 10
+          items:
+            type: integer
+        branches:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 60
+        skills:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 60
+        sourcePlatform:
+          type: string
+          maxLength: 60
+
     SavedSearchInput:
       type: object
       required: [name, filters]
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 160
         filters:
-          type: object
-          additionalProperties: true
+          $ref: "#/components/schemas/SavedSearchFilters"
 
     # ─── Notification ───────────────────────────────────────────────────────────
 

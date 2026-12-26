@@ -38,10 +38,11 @@ import {
   db,
   jobsTable,
   profilesTable,
+  notificationsTable,
   savedSearchesTable,
 } from "@workspace/db";
 import { getTestDb, truncateAll, type TestDb } from "../test/pglite";
-import { _generatorInternals } from "../notifications/generator";
+import { generateNotifications } from "../notifications/generator";
 import dashboardRouter from "../routes/dashboard";
 import jobsRouter from "../routes/jobs";
 import profileRouter from "../routes/profile";
@@ -237,18 +238,22 @@ describe("each student's jobs are ranked for their own batch", () => {
 
   it("new-job alerts apply the threshold to the searcher's own score", async () => {
     vi.stubEnv("NOTIFY_NEW_JOB_MIN_SCORE", "80");
-    await db
-      .insert(savedSearchesTable)
-      .values(
-        [ASHA, RAVI].map((clerkId) => ({ clerkId, name: "SDE", filters: {} })),
-      );
-    const rows = await _generatorInternals.newJobRows(new Date());
+    await db.insert(savedSearchesTable).values(
+      [ASHA, RAVI].map((clerkId) => ({
+        clerkId,
+        name: "SDE",
+        filters: {},
+        createdAt: new Date(0),
+      })),
+    );
+    await generateNotifications();
+    const rows = await db.select().from(notificationsTable);
     vi.unstubAllEnvs();
 
     const alerted = (clerkId: string) =>
       rows
         .filter((r) => r.clerkId === clerkId)
-        .map((r) => r.message.split(" at Acme")[0])
+        .map((r) => r.title.split(" at Acme")[0])
         .sort();
     expect(alerted(ASHA)).toEqual([FOR_ANYONE, FOR_FINAL_YEAR].sort());
     expect(alerted(RAVI)).toEqual([FOR_ANYONE, FOR_PRE_FINAL].sort());

@@ -278,6 +278,7 @@ describe("capture routes", () => {
       });
 
       expect(mockConfirm).toHaveBeenCalledWith(
+        "user_123",
         expect.objectContaining({ deadline: "2026-11-30T23:59:59.000Z" }),
       );
     });
@@ -294,9 +295,23 @@ describe("capture routes", () => {
         companyName: "Acme",
       });
       expect(mockConfirm).toHaveBeenCalledWith(
+        "user_123",
         expect.objectContaining({ deadline: null }),
       );
     });
+
+    it.each(["applyUrl", "sourceUrl"])(
+      "refuses an %s that would run as a script",
+      async (field) => {
+        const res = await post("/api/jobs/capture/confirm", {
+          title: "SDE Intern",
+          companyName: "Acme",
+          [field]: " javascript:alert(1)",
+        });
+        expect(res.status).toBe(400);
+        expect(mockConfirm).not.toHaveBeenCalled();
+      },
+    );
 
     it("never lets the caller choose the source platform", async () => {
       mockConfirm.mockResolvedValue({
@@ -316,7 +331,7 @@ describe("capture routes", () => {
       // The generated schema strips unknown keys; the service sets the platform
       // itself. A row that could claim a provider's platform would be inside
       // the reach of that provider's last-seen sweep.
-      const [arg] = mockConfirm.mock.calls[0];
+      const [, arg] = mockConfirm.mock.calls[0];
       expect(arg).not.toHaveProperty("sourcePlatform");
       expect(arg).not.toHaveProperty("status");
     });

@@ -36,10 +36,12 @@ import {
   jobsTable,
   type Application,
   type InsertNotification,
+  type SavedSearch,
 } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { notificationsRepository } from "../repositories/notifications.repository";
 import { savedSearchesRepository } from "../repositories/savedSearches.repository";
+import { findStudent } from "../relevance/student-score";
 import { jobsService } from "../services/jobs.service";
 import { TERMINAL_STATUSES } from "../repositories/applications.repository";
 import {
@@ -95,8 +97,8 @@ const DEFAULT_NEW_JOB_LOOKBACK_HOURS = 48;
  * sorted by relevance, so the ten that survive are the ten best.
  *
  * Four cron passes a day makes the ceiling 40 alerts per saved search per day,
- * and only on a day like that one; the dedupe key means each job is announced
- * at most once per search ever, so the steady state is the genuine arrival rate.
+ * and only on a day like that one. The dedupe key names the job, so a student
+ * hears about it once however many of their alerts match.
  */
 const DEFAULT_NEW_JOB_MAX_PER_SEARCH = 10;
 
@@ -257,77 +259,107 @@ function deadlineRows(
 
 // ─── New-job alerts ───────────────────────────────────────────────────────────
 
-async function newJobRows(now: Date): Promise<InsertNotification[]> {
-  const minScore = intFromEnv(
-    "NOTIFY_NEW_JOB_MIN_SCORE",
-    DEFAULT_NEW_JOB_MIN_SCORE,
-  );
-  const lookbackHours = intFromEnv(
-    "NOTIFY_NEW_JOB_LOOKBACK_HOURS",
-    DEFAULT_NEW_JOB_LOOKBACK_HOURS,
-  );
-  const maxPerSearch = intFromEnv(
-    "NOTIFY_NEW_JOB_MAX_PER_SEARCH",
-    DEFAULT_NEW_JOB_MAX_PER_SEARCH,
+interface AlertLimits {
+  minScore: number;
+  lookbackHours: number;
+  maxPerSearch: number;
+}
+
+/**
+ * The new jobs one alert has to announce.
+ *
+ * The saved filters go through the SAME parser /api/jobs uses, so "matches
+ * this alert" means exactly what it means on the Jobs page, with no second
+ * implementation to drift. What is set after them is what makes this an alert
+ * rather than a search.
+ */
+async function newJobRows(
+  search: SavedSearch,
+  now: Date,
+  { minScore, lookbackHours, maxPerSearch }: AlertLimits,
+): Promise<InsertNotification[]> {
+  const saved = (search.filters ?? {}) as Record<string, unknown>;
+  // Read now, not when the alert was made: a student who corrects their year
+  // must not keep hearing about another batch's jobs.
+  const batch =
+    saved.isFresherEligible === true
+      ? (await findStudent(search.clerkId))?.graduationYear
+      : null;
+
+  // "New" means since the alert was made or last looked. Without the first,
+  // making one would announce the jobs already on the student's screen.
+  // Without the second, an alert they cleared would be back in six hours.
+  const createdAfter = new Date(
+    Math.max(
+      now.getTime() - lookbackHours * 60 * 60 * 1000,
+      search.createdAt.getTime(),
+      search.updatedAt?.getTime() ?? 0,
+    ),
   );
 
+  const page = await jobsService.list(
+    {
+      ...saved,
+      eligibleBatch: batch ?? undefined,
+      createdAfter,
+      minRelevanceScore: Math.max(
+        minScore,
+        Number(saved.minRelevanceScore) || 0,
+      ),
+      // The cap keeps the best ones.
+      sort: "relevance",
+      page: 1,
+      limit: maxPerSearch,
+      status: "active",
+      hideApplied: true,
+      showDismissed: false,
+    },
+    // A job they pasted in themselves is not news to them.
+    { clerkId: search.clerkId, sharedOnly: true },
+  );
+
+  return page.data.map((job) => ({
+    clerkId: search.clerkId,
+    type: "new_job",
+    title: `${job.title} at ${job.company.name}`,
+    message: `${job.location ? `${job.location}. ` : ""}New match for ${search.name}`,
+    relatedJobId: job.id,
+    dedupeKey: newJobDedupeKey(job.id),
+    metadata: {
+      savedSearchId: search.id,
+      savedSearchName: search.name,
+      relevanceScore: job.relevanceScore,
+    },
+  }));
+}
+
+/** Every alert in turn. One that fails is logged and the rest still run. */
+async function announceNewJobs(now: Date): Promise<number> {
+  const limits: AlertLimits = {
+    minScore: intFromEnv("NOTIFY_NEW_JOB_MIN_SCORE", DEFAULT_NEW_JOB_MIN_SCORE),
+    lookbackHours: intFromEnv(
+      "NOTIFY_NEW_JOB_LOOKBACK_HOURS",
+      DEFAULT_NEW_JOB_LOOKBACK_HOURS,
+    ),
+    maxPerSearch: intFromEnv(
+      "NOTIFY_NEW_JOB_MAX_PER_SEARCH",
+      DEFAULT_NEW_JOB_MAX_PER_SEARCH,
+    ),
+  };
   // A score above the classifier's ceiling is the documented off switch.
-  if (minScore > 100) return [];
+  if (limits.minScore > 100) return 0;
 
-  const searches = await savedSearchesRepository.findAllForGeneration();
-  if (searches.length === 0) return [];
-
-  const createdAfter = new Date(now.getTime() - lookbackHours * 60 * 60 * 1000);
-  const rows: InsertNotification[] = [];
-
-  for (const search of searches) {
-    const saved = (search.filters ?? {}) as Record<string, unknown>;
-    // The saved search's own filters, run through the SAME parser /api/jobs
-    // uses, so "matches this saved search" means exactly what it means on the
-    // Jobs page — a filter that works there works here, with no second
-    // implementation to drift.
-    //
-    // The keys spread in are then overridden where this pass needs to differ:
-    // the freshness bound and the score floor are what make it an ALERT rather
-    // than a search, the sort and limit are what make the cap keep the best N,
-    // and `status` is forced because a saved search must not be able to opt
-    // into announcing closed postings.
-    const page = await jobsService.list(
-      {
-        ...saved,
-        createdAfter,
-        minRelevanceScore: Math.max(
-          minScore,
-          Number(saved.minRelevanceScore) || 0,
-        ),
-        sort: "relevance",
-        page: 1,
-        limit: maxPerSearch,
-        // A saved search cannot opt into closed postings for this purpose.
-        status: "active",
-      },
-      { clerkId: search.clerkId },
-    );
-
-    for (const job of page.data) {
-      rows.push({
-        clerkId: search.clerkId,
-        type: "new_job",
-        title: `New match for "${search.name}"`,
-        message: `${job.title} at ${job.company.name}${
-          job.location ? ` · ${job.location}` : ""
-        }`,
-        relatedJobId: job.id,
-        dedupeKey: newJobDedupeKey(search.id, job.id),
-        metadata: {
-          savedSearchId: search.id,
-          savedSearchName: search.name,
-          relevanceScore: job.relevanceScore,
-        },
-      });
+  let announced = 0;
+  for (const search of await savedSearchesRepository.findAllForGeneration()) {
+    try {
+      const rows = await newJobRows(search, now, limits);
+      announced += await notificationsRepository.createMany(rows);
+      await savedSearchesRepository.markChecked(search.id, now);
+    } catch (err) {
+      logger.error({ err, savedSearchId: search.id }, "Job alert failed");
     }
   }
-  return rows;
+  return announced;
 }
 
 // ─── Entry point ──────────────────────────────────────────────────────────────
@@ -357,9 +389,7 @@ export async function generateNotifications(
       deadlineRows(candidates, now),
     );
 
-    report.newJobAlerts = await notificationsRepository.createMany(
-      await newJobRows(now),
-    );
+    report.newJobAlerts = await announceNewJobs(now);
   } catch (err) {
     report.error = err instanceof Error ? err.message : String(err);
     logger.error(
@@ -378,10 +408,3 @@ export async function generateNotifications(
  * days") with a dead link rather than vanishing from the user's history. If
  * the table ever needs trimming that belongs in its own sweep, not here.
  */
-
-/** Exported for the specs, which exercise each half in isolation. */
-export const _generatorInternals = {
-  findDeadlineCandidates,
-  deadlineRows,
-  newJobRows,
-};

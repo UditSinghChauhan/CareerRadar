@@ -126,7 +126,7 @@ router.get("/ai/jobs/:id/match", requireAuth, async (req, res) => {
       return;
     }
 
-    const job = await jobsService.get(jobId);
+    const job = await jobsService.get(jobId, { clerkId: clerkUserId });
     if (!job) {
       res.status(404).json({ error: "Job not found" });
       return;

@@ -5,5 +5,46 @@
  * CareerRadar API — personal placement OS for CS students
  * OpenAPI spec version: 0.2.0
  */
+import type { SavedSearchFiltersJobType } from './savedSearchFiltersJobType';
+import type { SavedSearchFiltersRelevanceTrackItem } from './savedSearchFiltersRelevanceTrackItem';
+import type { SavedSearchFiltersWorkModesItem } from './savedSearchFiltersWorkModesItem';
 
-export type SavedSearchFilters = { [key: string]: unknown };
+/**
+ * The part of `GET /jobs` that says which jobs match. Same names, same meaning. Anything else is dropped.
+ */
+export interface SavedSearchFilters {
+  /** @maxLength 200 */
+  search?: string;
+  companyId?: string;
+  jobType?: SavedSearchFiltersJobType;
+  /** @maxItems 3 */
+  workModes?: SavedSearchFiltersWorkModesItem[];
+  /**
+     * @maxItems 20
+     * @items.maxLength 60
+     */
+  locations?: string[];
+  isIndia?: boolean;
+  isFresherEligible?: boolean;
+  /** @maxItems 4 */
+  relevanceTrack?: SavedSearchFiltersRelevanceTrackItem[];
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  minRelevanceScore?: number;
+  /** @maxItems 10 */
+  batches?: number[];
+  /**
+     * @maxItems 20
+     * @items.maxLength 60
+     */
+  branches?: string[];
+  /**
+     * @maxItems 20
+     * @items.maxLength 60
+     */
+  skills?: string[];
+  /** @maxLength 60 */
+  sourcePlatform?: string;
+}

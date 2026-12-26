@@ -20,14 +20,19 @@ import {
   useCreateApplication,
   useListApplications,
   useListMatchScores,
+  useGetJob,
+  useListSavedSearches,
 } from "@workspace/api-client-react";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
+import { useLocation, useSearch } from "wouter";
 import {
   getListBookmarksQueryKey,
   getListJobsQueryKey,
   getGetApplicationStatusMapQueryKey,
   getListApplicationsQueryKey,
   getListMatchScoresQueryKey,
+  getGetJobQueryKey,
+  getListSavedSearchesQueryKey,
 } from "@workspace/api-client-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -64,10 +69,13 @@ import type {
   ApplicationStatusMap,
   Job,
   ListJobsParams,
+  SavedSearch,
 } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { useAppliedToast } from "@/lib/apply";
+import { filtersFromAlert, matchingParams } from "@/lib/job-alerts";
+import { JobAlerts } from "@/components/jobs/job-alerts";
 import { isDemoReadOnly } from "@/lib/demo";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -271,11 +279,17 @@ export function JobsPage() {
       : null,
   );
   const filters = picked ?? defaultFilters;
+  /** The job a notification pointed at, until the student looks elsewhere. */
+  const [firstJobId, setFirstJobId] = useState("");
   const setFilters = useCallback(
-    (next: JobFiltersState | ((current: JobFiltersState) => JobFiltersState)) =>
+    (
+      next: JobFiltersState | ((current: JobFiltersState) => JobFiltersState),
+    ) => {
+      setFirstJobId("");
       setPicked((prev) =>
         typeof next === "function" ? next(prev ?? defaultFilters) : next,
-      ),
+      );
+    },
     [defaultFilters],
   );
   // Relevance by default (UPGRADE.md §2.3). The server sorts the window the
@@ -284,6 +298,42 @@ export function JobsPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+
+  // ── Job alerts ────────────────────────────────────────────────────────────
+  // The bell links here as `?alert=<id>&job=<id>`, possibly while this page is
+  // already open. That job goes first; the rest of the alert's jobs follow.
+  const query = useSearch();
+  const [, navigate] = useLocation();
+  const linked = useMemo(() => {
+    const params = new URLSearchParams(query);
+    return { alertId: params.get("alert"), jobId: params.get("job") };
+  }, [query]);
+  const { data: alerts, isError: alertsError } = useListSavedSearches({
+    query: {
+      queryKey: getListSavedSearchesQueryKey(),
+      staleTime: 5 * 60 * 1000,
+    },
+  });
+  const showAlert = useCallback((alert: SavedSearch) => {
+    setPicked(filtersFromAlert(alert.filters));
+    setSearchInput(alert.filters.search ?? "");
+    setDebouncedSearch(alert.filters.search ?? "");
+    setSort("newest");
+  }, []);
+  useEffect(() => {
+    if (!linked.alertId || (!alerts && !alertsError)) return;
+    // An alert removed since still leaves the job itself to show.
+    const alert = alerts?.find(({ id }) => id === linked.alertId);
+    if (alert) showAlert(alert);
+    setFirstJobId(linked.jobId ?? "");
+    navigate("/jobs", { replace: true });
+  }, [linked, alerts, alertsError, showAlert, navigate]);
+  const { data: firstJob } = useGetJob(firstJobId, {
+    query: {
+      queryKey: getGetJobQueryKey(firstJobId),
+      enabled: firstJobId !== "",
+    },
+  });
 
   // Reset page whenever the result set or its ordering changes — page 7 of the
   // old query is meaningless against the new one, and with server-side paging
@@ -302,21 +352,10 @@ export function JobsPage() {
   const jobsParams = useMemo(
     (): ListJobsParams => ({
       status: "active",
-      search: debouncedSearch || undefined,
-      companyId: filters.companyId || undefined,
-      jobType:
-        filters.jobType !== "all"
-          ? (filters.jobType as "internship" | "full_time")
-          : undefined,
-      // Every narrowing below is a WHERE clause. Phase 7 paginates server-side,
+      // Every narrowing here is a WHERE clause. Phase 7 paginates server-side,
       // so a browser-side pass would filter one page of twenty rows instead of
       // the result set — see the PAGE_SIZE_OPTIONS note at the top of the file.
-      locations: filters.locations.length > 0 ? filters.locations : undefined,
-      isIndia: filters.indiaOnly ? true : undefined,
-      // Relevance (Phase 2.1) — same rule. Absent params = the pre-2.1 list.
-      isFresherEligible: filters.fresherOnly ? true : undefined,
-      relevanceTrack: filters.tracks.length > 0 ? filters.tracks : undefined,
-      minRelevanceScore: filters.minScore > 0 ? filters.minScore : undefined,
+      ...matchingParams(filters, debouncedSearch),
       // Phase 3.2 — dismissed rows are hidden server-side unless asked for.
       // Absent means "hide them", so this is only ever sent to widen the list.
       showDismissed: filters.showDismissed ? true : undefined,
@@ -325,12 +364,6 @@ export function JobsPage() {
       // the fresher view is on, so "Show everything" really is everything.
       eligibleBatch:
         filters.fresherOnly && profileBatch ? profileBatch : undefined,
-      // ── Phase 7: the seven that used to run in the browser ──
-      workModes: filters.workModes.length > 0 ? filters.workModes : undefined,
-      batches: filters.batches.length > 0 ? filters.batches : undefined,
-      branches: filters.branches.length > 0 ? filters.branches : undefined,
-      skills: filters.skills.length > 0 ? filters.skills : undefined,
-      sourcePlatform: filters.sourcePlatform || undefined,
       deadlineBefore: filters.deadlineBefore || undefined,
       hideApplied: filters.hideApplied ? true : undefined,
       // Every sort key is a server sort now, including deadline, salary and
@@ -585,9 +618,14 @@ export function JobsPage() {
   // The server returns exactly the page asked for, already filtered and
   // sorted. `pagedJobs` is that window verbatim — there is deliberately no
   // browser-side pass between here and the render.
-  const pagedJobs = jobsData?.data ?? [];
+  // The one exception is the job a notification pointed at, which goes first.
+  const pageRows = jobsData?.data ?? [];
+  const pagedJobs =
+    firstJob?.status === "active" && firstJob.id === firstJobId && page === 1
+      ? [firstJob, ...pageRows.filter(({ id }) => id !== firstJob.id)]
+      : pageRows;
   /** Size of the WHOLE filtered result set, not of this page. */
-  const serverTotal = jobsData?.meta?.total ?? pagedJobs.length;
+  const serverTotal = jobsData?.meta?.total ?? pageRows.length;
   const totalPages = Math.max(1, jobsData?.meta?.totalPages ?? 1);
   const safePage = Math.min(page, totalPages);
 
@@ -673,7 +711,10 @@ export function JobsPage() {
                   placeholder="Search roles or companies"
                   aria-label="Search jobs"
                   value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
+                  onChange={(e) => {
+                    setFirstJobId("");
+                    setSearchInput(e.target.value);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Escape") {
                       setSearchInput("");
@@ -747,28 +788,37 @@ export function JobsPage() {
             </div>
 
             {/* Quick type chips — one-click filter for the most common case */}
-            <div className="flex items-center gap-1.5">
-              {(
-                [
-                  { value: "all", label: "All" },
-                  { value: "internship", label: "Internship" },
-                  { value: "full_time", label: "Full time" },
-                ] as const
-              ).map(({ value, label }) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={filters.jobType === value}
-                  onClick={() => setFilters((f) => ({ ...f, jobType: value }))}
-                  className={`px-2.5 py-0.5 rounded-full text-xs font-medium border transition-colors ${
-                    filters.jobType === value
-                      ? "bg-foreground text-background border-foreground"
-                      : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    { value: "all", label: "All" },
+                    { value: "internship", label: "Internship" },
+                    { value: "full_time", label: "Full time" },
+                  ] as const
+                ).map(({ value, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={filters.jobType === value}
+                    onClick={() =>
+                      setFilters((f) => ({ ...f, jobType: value }))
+                    }
+                    className={`px-2.5 py-0.5 rounded-full text-xs font-medium border transition-colors ${
+                      filters.jobType === value
+                        ? "bg-foreground text-background border-foreground"
+                        : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <JobAlerts
+                filters={filters}
+                search={debouncedSearch}
+                onShow={showAlert}
+              />
             </div>
           </div>
 
@@ -818,7 +868,7 @@ export function JobsPage() {
 
           {/* Jobs grid */}
           {jobsLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
               {Array.from({ length: 6 }).map((_, i) => (
                 <JobCardSkeleton key={i} />
               ))}
@@ -868,7 +918,7 @@ export function JobsPage() {
               {(job) => renderCard(job)}
             </VirtualJobGrid>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
               {pagedJobs.map((job) => renderCard(job))}
             </div>
           )}

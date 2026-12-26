@@ -35,8 +35,8 @@ router.get("/dashboard/summary", requireAuth, async (req, res) => {
       applicationsRepository.countAll(clerkUserId),
       applicationsRepository.countByStatuses(clerkUserId),
       bookmarksRepository.count(clerkUserId),
-      jobsRepository.countActive(),
-      jobsRepository.countClosingSoon(7),
+      jobsRepository.countActive(clerkUserId),
+      jobsRepository.countClosingSoon(7, clerkUserId),
     ]);
 
     let profileCompleteness = 0;
@@ -93,8 +93,12 @@ router.get("/dashboard/companies", requireAuth, async (req, res) => {
     const mine = await dreamCompanyIds(clerkUserId);
     const bookmarked = mine.length > 0;
     const companies = bookmarked
-      ? await companiesRepository.withOpenRoles(MAX_COMPANIES, mine)
-      : await companiesRepository.withOpenRoles(TOP_HIRERS);
+      ? await companiesRepository.withOpenRoles(
+          clerkUserId,
+          MAX_COMPANIES,
+          mine,
+        )
+      : await companiesRepository.withOpenRoles(clerkUserId, TOP_HIRERS);
     res.json({ bookmarked, companies });
   } catch (err) {
     req.log.error({ err }, "Failed to load dashboard companies");

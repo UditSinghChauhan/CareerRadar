@@ -271,21 +271,6 @@ export async function generateMatchScore(
   }
 }
 
-/**
- * Kept as the pre-Phase-8 entry point so nothing that imported it breaks. It is
- * a direct, uncached Gemini call — new code wants
- * `matchScoresService.getOrCompute()` instead, which is what checks the table
- * and the daily budget first.
- *
- * @deprecated Use `matchScoresService.getOrCompute()`.
- */
-export async function getJobMatchScore(
-  profile: UserProfileData,
-  job: JobData,
-): Promise<MatchScoreResult | null> {
-  return generateMatchScore(profile, job);
-}
-
 function buildPrompt(profile: UserProfileData, job: JobData): string {
   return `You are a career matching AI. Analyze how well this student matches this job.
 
