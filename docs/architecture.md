@@ -94,6 +94,10 @@ to that batch's whole score and reason. Reads go through
 `relevance/student-score.ts`, which picks the signed-in student's entry and
 falls back to the shared score.
 
+A non-software title keeps its track but scores at most 40, so it never ranks
+above a software role. A title that names a coding job is software whatever
+the product is for ("Software Development Engineer, Payroll").
+
 Current distribution over the 4,512 active rows: `not_relevant` 2,403,
 `internship` 1,226, `early_career` 500, `new_grad` 383.
 
