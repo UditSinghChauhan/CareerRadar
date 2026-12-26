@@ -2,6 +2,7 @@ import {
   pgTable,
   text,
   integer,
+  jsonb,
   real,
   boolean,
   timestamp,
@@ -71,8 +72,19 @@ export const jobsTable = pgTable(
     // "unclassified" (is_fresher_eligible false) until the backfill runs.
     /** 'internship' | 'new_grad' | 'early_career' | 'not_relevant'. */
     relevanceTrack: text("relevance_track"),
-    /** 0–100. Track base plus location/batch/recency modifiers. */
+    /** 0–100. Track base plus location/recency modifiers; the same for everyone. */
     relevanceScore: integer("relevance_score"),
+    /**
+     * Graduation year → that batch's whole score and the reason for it. Empty
+     * when the posting names no batch. Read only through
+     * relevance/student-score.ts, never sent to the browser.
+     */
+    relevanceByBatch: jsonb("relevance_by_batch")
+      .$type<
+        Record<string, { verdict: string; score: number; signal: string }>
+      >()
+      .notNull()
+      .default({}),
     /** True for every track except not_relevant — the default Jobs-page filter. */
     isFresherEligible: boolean("is_fresher_eligible").notNull().default(false),
     /** A seniority/level/years marker in the title ruled the row out. */

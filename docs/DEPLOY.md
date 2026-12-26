@@ -167,13 +167,13 @@ everywhere.
 - Read the one consequence that cannot be undone: **users do not move between
   Clerk instances.** Every account on the development instance gets a new
   Clerk user id on production, and `profiles`, `applications`, `bookmarks`,
-  `settings` and `notifications` are keyed by `clerk_id`. With one real user
-  (the owner), the simplest path is to sign up again on production and run one
-  `UPDATE … SET clerk_id = '<new id>' WHERE clerk_id = '<old id>'` per table
-  against the database. With more users, export them from the development
+  `settings` and `notifications` are keyed by `clerk_id`. If the owner's is the
+  only account to keep, the simplest path is to sign up again on production and
+  run one `UPDATE … SET clerk_id = '<new id>' WHERE clerk_id = '<old id>'` per
+  table against the database. With more users, export them from the development
   instance and import them with Clerk's migration tooling first.
 - Apply any pending SQL in `lib/db/sql/` (newest first:
-  `2026-11-03-onboarding-preferences.sql`) before deploying new code, as
+  `2026-12-26-batch-scores.sql`) before deploying new code, as
   `CLAUDE.md` (schema changes ship separately) says. `/api/health` returns 503
   and names the missing columns if this step is skipped.
 
