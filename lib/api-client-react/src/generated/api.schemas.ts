@@ -1244,7 +1244,7 @@ skills?: string[];
  */
 sourcePlatform?: string;
 /**
- * Phase 7. Hide rows the signed-in caller already has an application for, in any pipeline stage. Ignored for an anonymous caller, who has no applications.
+ * Phase 7. Hide rows the signed-in caller has applied to, whatever stage it has reached. A row only saved stays. Ignored for an anonymous caller, who has no applications.
  */
 hideApplied?: boolean;
 /**

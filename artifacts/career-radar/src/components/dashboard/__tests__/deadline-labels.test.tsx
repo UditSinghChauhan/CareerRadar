@@ -15,6 +15,9 @@ const job = {
   company: { name: "Orbit Retail", logoUrl: null },
 };
 
+vi.mock("@/lib/apply", () => ({
+  useApply: () => ({ apply: () => {}, pending: new Set(), statuses: {} }),
+}));
 vi.mock("@workspace/api-client-react", () => ({
   useGetJobsClosingSoon: () => ({ data: [job], isLoading: false }),
 }));

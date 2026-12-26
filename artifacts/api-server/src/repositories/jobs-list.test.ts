@@ -328,6 +328,15 @@ describe("Jobs list — the filters that used to run in the browser", () => {
     expect(
       (await titles({ excludeAppliedForClerkId: CLERK_ID })).sort(),
     ).toEqual(["hybrid-2026-it", "onsite-nobatch", "remote-nobranch"]);
+    // Saved is not applied: the job stays where the Apply button is.
+    await db.update(applicationsTable).set({ status: "saved" });
+    expect(await titles({ excludeAppliedForClerkId: CLERK_ID })).toHaveLength(
+      4,
+    );
+    await db.update(applicationsTable).set({ status: "interview_pending" });
+    expect(await titles({ excludeAppliedForClerkId: CLERK_ID })).toHaveLength(
+      3,
+    );
     // Someone else's application is not this user's business.
     expect(
       await titles({ excludeAppliedForClerkId: "user_somebody_else" }),

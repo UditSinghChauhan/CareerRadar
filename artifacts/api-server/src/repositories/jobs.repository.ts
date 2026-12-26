@@ -380,12 +380,14 @@ function buildConditions(filters: JobFilters) {
   }
   if (filters.excludeAppliedForClerkId) {
     // NOT EXISTS for the same reason as dismissals below: a NULL anywhere in a
-    // NOT IN subquery empties the whole list.
+    // NOT IN subquery empties the whole list. A saved job is not applied to
+    // yet, so it stays, with its Apply button.
     conditions.push(
       sql`not exists (
         select 1 from ${applicationsTable}
         where ${applicationsTable.jobId} = ${jobsTable.id}
           and ${applicationsTable.clerkId} = ${filters.excludeAppliedForClerkId}
+          and ${applicationsTable.status} <> 'saved'
       )`,
     );
   }
