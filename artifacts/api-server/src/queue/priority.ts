@@ -122,7 +122,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
 export interface PriorityComponents {
-  /** The stored `relevance_score`, 0–100. 0 when the row was never classified. */
+  /** The student's own relevance score, 0–100. 0 when the row was never classified. */
   relevanceScore: number;
   /** 0–100 from `deadline`. See DEADLINE_URGENCY. */
   deadlineUrgency: number;

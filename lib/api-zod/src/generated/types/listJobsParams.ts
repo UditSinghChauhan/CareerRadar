@@ -42,7 +42,7 @@ isFresherEligible?: boolean;
  */
 relevanceTrack?: ListJobsRelevanceTrackItem[];
 /**
- * Phase 2.1. Only rows scoring at least this (0–100).
+ * Phase 2.1. Only rows whose `relevanceScore` for this caller is at least this (0–100).
  * @minimum 0
  * @maximum 100
  */

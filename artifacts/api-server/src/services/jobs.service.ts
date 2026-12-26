@@ -13,8 +13,7 @@ import {
   toRelevanceColumns,
   type RelevanceTrack,
 } from "../relevance/classifier";
-import { resolveGraduationYear } from "../relevance/graduation-year";
-import { resolveProfileId } from "../repositories/jobDismissals.repository";
+import { findStudent } from "../relevance/student-score";
 
 /** 'true' / 'false' from the query string; anything else is "not given". */
 function parseBoolean(value: unknown): boolean | undefined {
@@ -87,22 +86,19 @@ function parseScore(value: unknown): number | undefined {
 export const jobsService = {
   /**
    * `options.clerkId` is the SIGNED-IN caller, when there is one. `/api/jobs`
-   * is a public route, so it may legitimately be absent; dismissals are
-   * per-profile, so an anonymous caller sees the unfiltered list exactly as
-   * before Phase 3.
+   * is a public route, so it may legitimately be absent. Dismissals and the
+   * batch part of the score both belong to a profile, so an anonymous caller
+   * sees every row, ranked by the shared score.
    */
   async list(
     rawQuery: Record<string, unknown>,
     options: { clerkId?: string | null } = {},
   ) {
+    // Resolved here rather than in the repository so the repository stays a
+    // pure query builder.
+    const student = options.clerkId ? await findStudent(options.clerkId) : null;
     // Phase 3.2: dismissed rows are hidden unless `showDismissed=true`.
-    // Resolved to a profile id here rather than in the repository so the
-    // repository stays a pure query builder.
     const showDismissed = parseBoolean(rawQuery.showDismissed) === true;
-    const excludeDismissedForProfileId =
-      options.clerkId && !showDismissed
-        ? await resolveProfileId(options.clerkId)
-        : null;
 
     const filters: JobFilters = {
       search: rawQuery.search as string | undefined,
@@ -128,7 +124,10 @@ export const jobsService = {
       isFresherEligible: parseBoolean(rawQuery.isFresherEligible),
       relevanceTrack: parseTracks(rawQuery.relevanceTrack),
       minRelevanceScore: parseScore(rawQuery.minRelevanceScore),
-      excludeDismissedForProfileId,
+      graduationYear: student?.graduationYear ?? null,
+      excludeDismissedForProfileId: showDismissed
+        ? null
+        : (student?.profileId ?? null),
       // Phase 7: the filters the Jobs page used to apply in the browser.
       workModes: parseWorkModes(rawQuery.workModes),
       batches: parseYears(rawQuery.batches),
@@ -150,8 +149,9 @@ export const jobsService = {
     );
   },
 
-  async get(id: string) {
-    return jobsRepository.findById(id);
+  async get(id: string, options: { clerkId?: string | null } = {}) {
+    const student = options.clerkId ? await findStudent(options.clerkId) : null;
+    return jobsRepository.findById(id, student?.graduationYear ?? null);
   },
 
   async getClosingSoon(days: number) {
@@ -215,7 +215,6 @@ export const jobsService = {
         eligibleBatch: data.eligibleBatch,
         deadline,
         postedDate,
-        graduationYear: await resolveGraduationYear(),
       }),
     );
 
@@ -297,7 +296,6 @@ export const jobsService = {
             eligibleBatch: merged.eligibleBatch,
             deadline: merged.deadline,
             postedDate: merged.postedDate,
-            graduationYear: await resolveGraduationYear(),
           }),
         ),
       );

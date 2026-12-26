@@ -110,6 +110,7 @@ async function queue(limit = 10, queueDay = QUEUE_DAY) {
   return dailyQueue({
     clerkId: CLERK_ID,
     profileId,
+    graduationYear: null,
     limit,
     now: NOW,
     queueDay,
@@ -251,6 +252,7 @@ describe("dailyQueue — exclusions (§3.1)", () => {
     const { items } = await dailyQueue({
       clerkId: CLERK_ID,
       profileId: null,
+      graduationYear: null,
       limit: 10,
       now: NOW,
       queueDay: QUEUE_DAY,

@@ -192,7 +192,6 @@ the app runs, and only the feature in the last column goes quiet.
 | `DEMO_CLERK_USER_ID` | optional | `/demo` is off and says so. |
 | `ALLOWED_ORIGINS` | optional | The API reflects any origin and skips Clerk's `azp` check. Needed only when the frontend is on another origin ([docs/DEPLOY.md](docs/DEPLOY.md)). |
 | `VITE_CLERK_PROXY_URL` | optional | Clerk is reached directly rather than through `/api/__clerk`. |
-| `RELEVANCE_GRADUATION_YEAR` | optional | The year comes from the profile; until a profile names one, no batch modifier fires. |
 | `PROVIDER_ENABLED` and the other `PROVIDER_*` | optional | The in-process scheduler is on by default and syncs 5 seconds after boot, then every 6 hours. Set `PROVIDER_ENABLED=false` to leave sync to the GitHub Actions cron (the E2E job does). |
 | Request budgets, notification thresholds, `SYNC_MAX_AGE_DAYS`, `PORT`, `LOG_LEVEL` | optional | Defaults apply (listed in `.env.example`). |
 
@@ -348,6 +347,23 @@ them one by one:
   counts as a batch when something batch-shaped appears within 60 characters,
   and calendar-date context disqualifies it outright.
 
+**The batch modifiers belong to the reader, not to the job.** Every other
+modifier is the same for everyone; these depend on who is looking. The first
+version scored one graduation year, the last edited profile's, into the stored
+score, so two students from different batches got the same ranking and it was
+wrong for one of them. Each row now stores a shared score with no batch in it,
+plus the finished score for each graduation year its text affects. Reads pick
+the signed-in student's year, so the queue, the Jobs sort, the minimum-score
+filter and new-job alerts agree. Anonymous visitors, and students who have not
+given a year, get the shared score.
+
+Storing whole scores rather than deltas is deliberate. The cap applies after
+the modifier, so a posting worth 110 is 70 for an excluded batch, where taking
+40 off the stored 100 would give 60. It also keeps the rules in one place: SQL
+looks a score up and never works one out. The cost is that a per-student order
+cannot come off the feed's index
+([measured](docs/phase-7-search-performance.md#the-per-student-order)).
+
 Every modifier that fires is named in `relevanceSignals`, which is what the
 Jobs page shows on hover. The score is never a black box.
 
@@ -490,7 +506,7 @@ Ingestion does refresh the head in practice (30 to 70 eligible rows arrive a
 day), but the consequence stands: of the 620 rows sitting at relevance 100,
 the **~610 that were not currently the newest were unreachable forever**,
 despite being exactly as relevant as the ten being shown. The app was asking
-its one user to apply to the same ten jobs until they aged out.
+each student to apply to the same ten jobs until they aged out.
 
 **The fix is a deterministic per-day shuffle inserted *between*
 `priority DESC` and `posted_date DESC, id`:**
@@ -635,7 +651,7 @@ In rough order of how much they would change the daily experience:
    the whole point is the days you do not.
 5. **A production Clerk instance.** The live deployment runs on a development
    instance, which has a user cap and needs DNS on a domain an `onrender.com`
-   subdomain cannot provide. Fine for one user and the demo, a hard stop for
+   subdomain cannot provide. Fine for a small group and the demo, a hard stop for
    opening sign-ups. The runbook is [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ---

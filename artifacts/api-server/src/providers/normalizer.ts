@@ -18,7 +18,6 @@ import {
 import { logger } from "../lib/logger";
 import { normalizeLocation, toLocationColumns } from "../relevance/location";
 import { classifyJob, toRelevanceColumns } from "../relevance/classifier";
-import { resolveGraduationYear } from "../relevance/graduation-year";
 import type { ProviderJob } from "./types";
 import { slugify } from "../lib/slugify";
 import {
@@ -168,7 +167,6 @@ export class JobNormalizer {
         eligibleBatch: job.eligibleBatch,
         deadline: job.deadline,
         postedDate,
-        graduationYear: await resolveGraduationYear(),
       }),
     );
 

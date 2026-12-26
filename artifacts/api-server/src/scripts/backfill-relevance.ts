@@ -34,7 +34,6 @@
  *
  *   pnpm --filter @workspace/api-server run backfill:relevance
  *   pnpm --filter @workspace/api-server run backfill:relevance -- --yes
- *   pnpm --filter @workspace/api-server run backfill:relevance -- --year 2027
  */
 
 import { createInterface } from "node:readline/promises";
@@ -60,15 +59,12 @@ import { formatError } from "../lib/describe-error";
 interface Options {
   confirmed: boolean;
   allowRemote: boolean;
-  /** undefined = use the profile's; null = score without batch modifiers. */
-  year: number | null | undefined;
   top: number;
 }
 
 function parseArgs(argv: string[]): Options {
   let confirmed = false;
   let allowRemote = false;
-  let year: number | null | undefined = undefined;
   let top = 20;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -79,22 +75,6 @@ function parseArgs(argv: string[]): Options {
     }
     if (arg === "--allow-remote") {
       allowRemote = true;
-      continue;
-    }
-    if (arg === "--year") {
-      const raw = argv[i + 1];
-      i += 1;
-      if (raw === "none") {
-        year = null;
-        continue;
-      }
-      const n = Number(raw);
-      if (!Number.isInteger(n) || n < 2000 || n > 2100) {
-        throw new UsageError(
-          `--year needs a four-digit year or "none", got "${raw}"`,
-        );
-      }
-      year = n;
       continue;
     }
     if (arg === "--top") {
@@ -108,7 +88,7 @@ function parseArgs(argv: string[]): Options {
     }
     throw new UsageError(`Unrecognised argument "${arg}"`);
   }
-  return { confirmed, allowRemote, year, top };
+  return { confirmed, allowRemote, top };
 }
 
 function printTracks(title: string, counts: TrackCounts, total: number) {
@@ -131,9 +111,6 @@ function printReport(report: BackfillRelevanceReport, wrote: boolean) {
   console.log(`  Rows scanned          ${report.scanned}`);
   console.log(
     `  Rows ${wrote ? "updated" : "that would change"}     ${report.updated}`,
-  );
-  console.log(
-    `  Graduation year       ${report.graduationYear ?? "(none — no batch modifiers)"}`,
   );
   console.log(`  Batches               ${report.batches} × 500`);
   console.log(`  Duration              ${report.durationMs} ms`);
@@ -199,9 +176,7 @@ async function confirmRemoteWrite(host: string): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const { confirmed, allowRemote, year, top } = parseArgs(
-    process.argv.slice(2),
-  );
+  const { confirmed, allowRemote, top } = parseArgs(process.argv.slice(2));
 
   const target = resolveDatabaseTarget({
     databaseUrl: process.env["DATABASE_URL"],
@@ -223,7 +198,6 @@ async function main(): Promise<void> {
 
   const report = await backfillRelevance({
     dryRun: !confirmed,
-    graduationYear: year,
     topN: top,
     onBatch: ({ batch, scanned }) =>
       console.log(`  batch ${batch}: ${scanned} rows scanned`),

@@ -12,7 +12,7 @@
  * > 45 days −20) stay honest for rows the sync no longer touches: rerun it
  * and the scores move with the calendar.
  *
- * ONLY THE SIX RELEVANCE COLUMNS ARE WRITTEN. `title`, `eligibleBatch`,
+ * ONLY THE SEVEN RELEVANCE COLUMNS ARE WRITTEN. `title`, `eligibleBatch`,
  * `jobType`, `updatedAt` and everything else are untouched — this is a
  * derived-column refresh, not an edit. Unchanged rows are not rewritten, so
  * `classifiedAt` means "when these values were last computed and found
@@ -27,6 +27,7 @@
  * READS `is_india` / `is_remote` (Phase 2.0), NEVER `jobs.country`.
  */
 
+import { isDeepStrictEqual } from "node:util";
 import { asc, eq, gt, sql } from "drizzle-orm";
 import { db, jobsTable } from "@workspace/db";
 import { logger } from "../lib/logger";
@@ -36,7 +37,6 @@ import {
   toRelevanceColumns,
   type RelevanceTrack,
 } from "./classifier";
-import { resolveGraduationYear } from "./graduation-year";
 
 export const BACKFILL_BATCH_SIZE = 500;
 
@@ -59,8 +59,6 @@ export interface BackfillRelevanceReport {
   scanned: number;
   /** Rows whose relevance columns actually changed as a result. */
   updated: number;
-  /** The year the batch modifiers were scored against, or null if none. */
-  graduationYear: number | null;
   /** Track distribution over ALL rows scanned. */
   tracks: TrackCounts;
   /** The same distribution restricted to `status = 'active'` — the feed the user sees. */
@@ -78,7 +76,10 @@ export interface BackfillRelevanceReport {
   };
   /** Active fresher-eligible rows bucketed by score, 10 wide, for a glance at the spread. */
   activeScoreHistogram: Record<string, number>;
-  /** The 20 highest-scoring active rows — the ranking the user sanity-checks. */
+  /**
+   * The 20 highest-scoring active rows, by the shared score: the ranking an
+   * anonymous visitor sees, before any student's batch is applied.
+   */
   topActiveTitles: RankedTitle[];
   batches: number;
   durationMs: number;
@@ -106,14 +107,11 @@ type Row = {
   sourcePlatform: string | null;
   relevanceTrack: string | null;
   relevanceScore: number | null;
+  relevanceByBatch: (typeof jobsTable.$inferSelect)["relevanceByBatch"];
   isFresherEligible: boolean;
   seniorityExcluded: boolean;
   relevanceSignals: string[];
 };
-
-function sameSignals(a: string[], b: string[]): boolean {
-  return a.length === b.length && a.every((s, i) => s === b[i]);
-}
 
 function unchanged(
   row: Row,
@@ -124,15 +122,14 @@ function unchanged(
     row.relevanceScore === next.relevanceScore &&
     row.isFresherEligible === next.isFresherEligible &&
     row.seniorityExcluded === next.seniorityExcluded &&
-    sameSignals(row.relevanceSignals, next.relevanceSignals)
+    isDeepStrictEqual(row.relevanceByBatch, next.relevanceByBatch) &&
+    isDeepStrictEqual(row.relevanceSignals, next.relevanceSignals)
   );
 }
 
 export interface BackfillRelevanceOptions {
   /** Report only — compute everything, write nothing. */
   dryRun?: boolean;
-  /** Score against this year instead of the profile's. Tests and the script's --year. */
-  graduationYear?: number | null;
   /** Injectable clock for the recency modifiers. */
   now?: Date;
   /** How many titles to rank in the report. */
@@ -151,10 +148,6 @@ export async function backfillRelevance(
   const started = Date.now();
   const now = options.now ?? new Date();
   const topN = options.topN ?? 20;
-  const graduationYear =
-    options.graduationYear !== undefined
-      ? options.graduationYear
-      : await resolveGraduationYear();
 
   const tracks = emptyCounts();
   const activeTracks = emptyCounts();
@@ -193,6 +186,7 @@ export async function backfillRelevance(
         sourcePlatform: jobsTable.sourcePlatform,
         relevanceTrack: jobsTable.relevanceTrack,
         relevanceScore: jobsTable.relevanceScore,
+        relevanceByBatch: jobsTable.relevanceByBatch,
         isFresherEligible: jobsTable.isFresherEligible,
         seniorityExcluded: jobsTable.seniorityExcluded,
         relevanceSignals: jobsTable.relevanceSignals,
@@ -219,7 +213,6 @@ export async function backfillRelevance(
         eligibleBatch: row.eligibleBatch,
         deadline: row.deadline,
         postedDate: row.postedDate,
-        graduationYear,
         now,
       });
       const next = toRelevanceColumns(result, now);
@@ -273,7 +266,6 @@ export async function backfillRelevance(
   const report: BackfillRelevanceReport = {
     scanned,
     updated,
-    graduationYear,
     tracks,
     activeTracks,
     activeFresherEligible,
@@ -298,7 +290,6 @@ export async function backfillRelevance(
       dryRun: options.dryRun === true,
       scanned,
       updated,
-      graduationYear,
       activeTracks,
       activeFresherEligible,
     },

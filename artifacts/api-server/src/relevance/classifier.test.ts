@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyJob,
+  scoredBatches,
   finalYearBatch,
   inferBatchContext,
   inferBatches,
@@ -25,6 +26,21 @@ function track(
 }
 
 // ─── The three named in UPGRADE.md §2.1 — non-negotiable ─────────────────────
+
+/** What a student graduating in `graduationYear` is shown. */
+function classifyFor({
+  graduationYear,
+  ...input
+}: Parameters<typeof classifyJob>[0] & { graduationYear: number }) {
+  const r = classifyJob(input);
+  const own = r.byBatch[graduationYear];
+  return {
+    ...r,
+    score: own?.score ?? r.score,
+    batchVerdict: own?.verdict ?? "none",
+    signals: own ? [...r.signals, own.signal] : r.signals,
+  };
+}
 
 describe("classifyJob — the three cases named in the spec", () => {
   it('"Senior Software Engineer Intern" → internship (intern beats senior)', () => {
@@ -324,7 +340,7 @@ describe("inferBatches", () => {
 
 describe("classifyJob — batch text that includes the user", () => {
   const intern = (description: string, extra = {}) =>
-    classifyJob({
+    classifyFor({
       title: "Backend Developer Intern",
       description,
       graduationYear: 2027,
@@ -383,7 +399,7 @@ describe("classifyJob — batch text that includes the user", () => {
   });
 
   it("final-year is anchored to the calendar: a 2028 profile in Sept 2026 is not final year", () => {
-    const r = classifyJob({
+    const r = classifyFor({
       title: "Backend Developer Intern",
       description: "2026 freshers & final-year student",
       graduationYear: 2028,
@@ -393,7 +409,7 @@ describe("classifyJob — batch text that includes the user", () => {
   });
 
   it('"Graduated in 2025 or later" → open-ended floor includes 2027, +10', () => {
-    const r = classifyJob({
+    const r = classifyFor({
       title: "Python (Django) Developer - Fresher",
       description: "Graduated in 2025 or later, and not currently a student.",
       graduationYear: 2027,
@@ -431,7 +447,7 @@ describe("classifyJob — batch text that includes the user", () => {
   });
 
   it('"Students graduating in the years of 2024-2025 and 2025-2026" is a closed range — still excluded', () => {
-    const r = classifyJob({
+    const r = classifyFor({
       title: "Full - Stack Developer Intern",
       description:
         "Criteria to apply: • Students graduating in the years of 2024-2025 and 2025-2026 in Stream of Computer Science",
@@ -468,7 +484,7 @@ describe("classifyJob — batch text that includes the user", () => {
 
   it('"2026 Graduates Only" in the title beats "currently pursuing" in the description', () => {
     // Real row: the title restricts, the description's "pursuing" is boilerplate.
-    const r = classifyJob({
+    const r = classifyFor({
       title:
         "Software Engineer Intern Data Engineering 2026 Graduates Only Chennai",
       description:
@@ -478,9 +494,8 @@ describe("classifyJob — batch text that includes the user", () => {
     });
     expect(r.batchVerdict).toBe("excluded");
     expect(r.signals).toContain(
-      "batch says only — pursuing does not reopen it",
+      'batch excludes 2027 −40, "only" outranks "pursuing"',
     );
-    expect(r.signals).toContain("batch excludes 2027 −40");
   });
 
   it('"only" reads in either order and stays within the sentence', () => {
@@ -512,14 +527,14 @@ describe("classifyJob — batch text that includes the user", () => {
     expect(r.score).toBe(90);
   });
 
-  it("without a graduation year no batch verdict is reached", () => {
+  it("the shared score and signals never carry a batch modifier", () => {
     const r = classifyJob({
       title: "Backend Developer Intern",
       description: "2026 freshers & final-year student",
       now: NOW,
     });
-    expect(r.batchVerdict).toBe("none");
     expect(r.score).toBe(90);
+    expect(r.signals.join()).not.toMatch(/final-year|excludes|matches/);
   });
 
   it("a year with no batch-shaped word near it is not a batch", () => {
@@ -636,7 +651,7 @@ describe("classifyJob — score", () => {
   });
 
   it("a batch that includes the user's year is +10; one that excludes it is −40", () => {
-    const match = classifyJob({
+    const match = classifyFor({
       title: "SDE Intern - 2027 batch",
       graduationYear: 2027,
       now: NOW,
@@ -644,7 +659,7 @@ describe("classifyJob — score", () => {
     expect(match.score).toBe(100);
     expect(match.signals).toContain("batch matches 2027 +10");
 
-    const miss = classifyJob({
+    const miss = classifyFor({
       title: "SDE Intern - 2026 batch",
       graduationYear: 2027,
       now: NOW,
@@ -654,8 +669,26 @@ describe("classifyJob — score", () => {
     expect(miss.signals).toContain("batch excludes 2027 −40");
   });
 
+  it("one posting carries every batch's score, each capped after its modifier", () => {
+    // 90 + 10 + 10 = 110 before the batch: 110 − 40 is 70, not 100 − 40.
+    const r = classifyJob({
+      title: "SDE Intern - 2026 batch",
+      isIndia: true,
+      postedDate: NOW,
+      now: NOW,
+    });
+    expect(r.score).toBe(100);
+    expect(r.byBatch["2026"]?.score).toBe(100);
+    expect(r.byBatch["2027"]?.score).toBe(70);
+    expect(Object.keys(r.byBatch).map(Number)).toEqual(scoredBatches(NOW));
+    expect(scoredBatches(NOW)).toEqual([
+      2024, 2025, 2026, 2027, 2028, 2029, 2030, 2031,
+    ]);
+  });
+
   it("no batch named means no batch modifier either way", () => {
-    expect(classifyJob({ ...base, graduationYear: 2027 }).score).toBe(90);
+    expect(classifyJob(base).byBatch).toEqual({});
+    expect(classifyFor({ ...base, graduationYear: 2027 }).score).toBe(90);
   });
 
   it("a non-engineering internship scores below an SDE one", () => {
@@ -684,7 +717,7 @@ describe("classifyJob — score", () => {
   });
 
   it("is clamped to 0–100", () => {
-    const r = classifyJob({
+    const r = classifyFor({
       title: "Voice Process Intern - 2026 batch",
       graduationYear: 2027,
       postedDate: new Date("2026-01-01"),
@@ -704,7 +737,6 @@ describe("classifyJob — shape", () => {
       description: "Bengaluru. 0-1 years.",
       isIndia: true,
       postedDate: new Date("2026-09-10"),
-      graduationYear: 2027,
       now: NOW,
     };
     expect(classifyJob(input)).toEqual(classifyJob(input));
@@ -719,6 +751,7 @@ describe("classifyJob — shape", () => {
     expect(cols).toEqual({
       relevanceTrack: "internship",
       relevanceScore: 90,
+      relevanceByBatch: {},
       isFresherEligible: true,
       seniorityExcluded: false,
       relevanceSignals: expect.arrayContaining(["base internship 90"]),
