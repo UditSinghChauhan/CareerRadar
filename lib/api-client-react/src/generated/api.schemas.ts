@@ -301,7 +301,7 @@ export interface DashboardSummary {
  * The four §3.1 components on their own 0–100 scales, before their weights. `contributions` on a QueueItem is the same object after weighting.
  */
 export interface PriorityComponents {
-  /** The stored relevance score. Saturated in practice — hundreds of active rows sit at exactly 100, which is why the other three components decide the order. */
+  /** The student's own relevance score. Saturated in practice — hundreds of active rows sit at exactly 100, which is why the other three components decide the order. */
   relevanceScore: number;
   /** 100 within 72h, 80 within 7d, 40 within 30d, 10 with no deadline (or one over 30 days out, or already past). Currently 10 for every row, because the providers in use publish no deadlines — the reason strings say so explicitly rather than implying the term is separating anything. */
   deadlineUrgency: number;
@@ -451,7 +451,7 @@ export interface Job {
      */
   relevanceTrack?: JobRelevanceTrack;
   /**
-     * Phase 2.1. 0–100; 0 for not_relevant; null until classified.
+     * Phase 2.1. 0–100; 0 for not_relevant; null until classified. On /jobs, /jobs/{id} and /dashboard/today it is scored for the signed-in student's graduation year. Elsewhere, and for a caller with no year, no batch is taken into account.
      * @nullable
      */
   relevanceScore?: number | null;
@@ -1191,7 +1191,7 @@ isFresherEligible?: boolean;
  */
 relevanceTrack?: ListJobsRelevanceTrackItem[];
 /**
- * Phase 2.1. Only rows scoring at least this (0–100).
+ * Phase 2.1. Only rows whose `relevanceScore` for this caller is at least this (0–100).
  * @minimum 0
  * @maximum 100
  */

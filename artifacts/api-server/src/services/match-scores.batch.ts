@@ -259,6 +259,7 @@ export async function runBatchScoring(
   const candidates = await repository.selectUnscoredTopByRelevance(
     profile.id,
     fingerprint,
+    profile.graduationYear ?? null,
     limit,
   );
 

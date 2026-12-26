@@ -39,6 +39,7 @@ import {
   cleanText,
   UNKNOWN_COMPANY,
 } from "../providers/text-quality";
+import { studentScore } from "../relevance/student-score";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -173,7 +174,10 @@ export async function ensureDemoAccount(
           eq(jobsTable.isFresherEligible, true),
         ),
       )
-      .orderBy(desc(jobsTable.relevanceScore), desc(jobsTable.postedDate))
+      .orderBy(
+        desc(studentScore(profileValues.graduationYear)),
+        desc(jobsTable.postedDate),
+      )
       .limit(400);
 
     // The strongest roles stay unapplied, for Today's ten; one role per

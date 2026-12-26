@@ -11,7 +11,7 @@ vi.mock("@workspace/db", async () => {
   return { ...schema, db: await getTestDb(), pool: {} };
 });
 
-import { db, companiesTable, jobsTable, profilesTable } from "@workspace/db";
+import { db, companiesTable, jobsTable } from "@workspace/db";
 import { getTestDb, truncateAll, type TestDb } from "../test/pglite";
 import { jobsRepository } from "../repositories/jobs.repository";
 import { jobsService } from "../services/jobs.service";
@@ -20,7 +20,6 @@ import {
   backfillRelevance,
   relevanceTrackCountsFromDb,
 } from "./backfill-relevance";
-import { resetGraduationYearCache } from "./graduation-year";
 
 const PAGE = { page: 1, limit: 100 };
 const NOW = new Date("2026-09-15T12:00:00Z");
@@ -57,7 +56,7 @@ const FIXTURE: Array<
     new Date(NOW.getTime() - 2 * DAY),
     [],
   ],
-  // internship whose provider batch excludes 2027 → −40
+  // internship whose provider batch excludes 2027 → −40 for that year only
   [
     "intern-2026-batch",
     "Bengaluru, Karnataka",
@@ -146,23 +145,11 @@ describe("relevance filters — WHERE clauses over real rows", () => {
 
   beforeEach(async () => {
     await truncateAll(testDb);
-    await db.delete(profilesTable);
-    resetGraduationYearCache();
-    delete process.env["RELEVANCE_GRADUATION_YEAR"];
 
     const [company] = await db
       .insert(companiesTable)
       .values({ name: "Acme", slug: "acme" })
       .returning();
-
-    // The classifier scores against the profile's year — insert one so the
-    // batch modifiers can be proved through the real lookup.
-    await db.insert(profilesTable).values({
-      clerkId: "user_test",
-      name: "Test",
-      email: "test@example.com",
-      graduationYear: 2027,
-    });
 
     // Inserted with the relevance columns UNSET, the way every pre-2.1 row
     // is, then filled by the backfill.
@@ -228,8 +215,8 @@ describe("relevance filters — WHERE clauses over real rows", () => {
       ).toEqual(["backend-developer", "sde-1-ncr"]);
     });
 
-    it("minRelevanceScore is a >= on the stored score", async () => {
-      const all = await jobsRepository.findAll({}, PAGE);
+    it("minRelevanceScore is a >= on the reader's score", async () => {
+      const all = await jobsRepository.findAll({ graduationYear: 2027 }, PAGE);
       const byKey = Object.fromEntries(
         all.data.map((j) => [j.department, j.relevanceScore]),
       );
@@ -241,21 +228,24 @@ describe("relevance filters — WHERE clauses over real rows", () => {
       expect(byKey["backend-developer"]).toBe(80); // 60 + 10 + 10
       expect(byKey["sde-ii"]).toBe(0);
 
-      expect((await keys({ minRelevanceScore: 80 })).sort()).toEqual([
+      const for2027 = async (minRelevanceScore: number) =>
+        (await keys({ minRelevanceScore, graduationYear: 2027 })).sort();
+      expect(await for2027(80)).toEqual([
         "backend-developer",
         "intern-blr-fresh",
         "intern-blr-stale",
         "sde-1-ncr", // 85 + 10 + 10 → 100
       ]);
-      expect((await keys({ minRelevanceScore: 81 })).sort()).toEqual([
-        "intern-blr-fresh",
-        "sde-1-ncr",
-      ]);
+      expect(await for2027(81)).toEqual(["intern-blr-fresh", "sde-1-ncr"]);
+      // Nobody in particular: the 2026 posting is a plain India internship.
+      expect(await keys({ minRelevanceScore: 81 })).toContain(
+        "intern-2026-batch",
+      );
     });
 
     it("sort=relevance is score desc, then newest, unclassified last", async () => {
       const { data } = await jobsRepository.findAll(
-        { isFresherEligible: true },
+        { isFresherEligible: true, graduationYear: 2027 },
         PAGE,
         "relevance",
       );
@@ -290,8 +280,10 @@ describe("relevance filters — WHERE clauses over real rows", () => {
         .update(jobsTable)
         .set({ relevanceScore: null, relevanceTrack: null })
         .where(eq(jobsTable.department, "intern-blr-fresh"));
-      const everything = await keys({}, "relevance");
-      expect(everything[everything.length - 1]).toBe("intern-blr-fresh");
+      for (const graduationYear of [null, 2027]) {
+        const everything = await keys({ graduationYear }, "relevance");
+        expect(everything.at(-1)).toBe("intern-blr-fresh");
+      }
     });
 
     it("sort=newest (the default) is unchanged by the relevance columns", async () => {
@@ -360,7 +352,7 @@ describe("relevance filters — WHERE clauses over real rows", () => {
       );
     });
 
-    it("writes only the six relevance columns — nothing pre-existing moves", async () => {
+    it("writes only the seven relevance columns — nothing pre-existing moves", async () => {
       const before = await db
         .select()
         .from(jobsTable)
@@ -374,6 +366,7 @@ describe("relevance filters — WHERE clauses over real rows", () => {
       const RELEVANCE = new Set([
         "relevanceTrack",
         "relevanceScore",
+        "relevanceByBatch",
         "isFresherEligible",
         "seniorityExcluded",
         "relevanceSignals",
@@ -391,25 +384,35 @@ describe("relevance filters — WHERE clauses over real rows", () => {
       }
     });
 
-    it("uses the profile's graduation year for the batch modifiers", async () => {
-      const report = await backfillRelevance({ now: NOW });
-      expect(report.graduationYear).toBe(2027);
-      const [row] = await db
-        .select({ signals: jobsTable.relevanceSignals })
-        .from(jobsTable)
-        .where(eq(jobsTable.department, "intern-2026-batch"));
-      expect(row!.signals).toContain("batch excludes 2027 −40");
-    });
+    it("moves a year baked into the shared score out to its own batch", async () => {
+      // How rows look right after the column is added: 2027's −40 already in
+      // relevance_score and nothing per batch.
+      const target = eq(jobsTable.department, "intern-2026-batch");
+      await backfillRelevance({ now: NOW });
+      await db
+        .update(jobsTable)
+        .set({
+          relevanceScore: 70,
+          relevanceByBatch: {},
+          relevanceSignals: ["batch excludes 2027 −40"],
+        })
+        .where(target);
 
-    it("RELEVANCE_GRADUATION_YEAR overrides the profile", async () => {
-      process.env["RELEVANCE_GRADUATION_YEAR"] = "2026";
       const report = await backfillRelevance({ now: NOW });
-      expect(report.graduationYear).toBe(2026);
-      const [row] = await db
-        .select({ signals: jobsTable.relevanceSignals })
-        .from(jobsTable)
-        .where(eq(jobsTable.department, "intern-2026-batch"));
-      expect(row!.signals).toContain("batch matches 2026 +10");
+      expect(report.updated).toBe(1);
+      const [row] = await db.select().from(jobsTable).where(target);
+      expect(row!.relevanceScore).toBe(100);
+      expect(row!.relevanceSignals.join()).not.toContain("excludes");
+      expect(row!.relevanceByBatch["2027"]).toEqual({
+        verdict: "excluded",
+        score: 70,
+        signal: "batch excludes 2027 −40",
+      });
+      expect(row!.relevanceByBatch["2026"]).toEqual({
+        verdict: "match",
+        score: 100,
+        signal: "batch matches 2026 +10",
+      });
     });
 
     it("ranks the report the way the feed sorts", async () => {
@@ -434,7 +437,7 @@ describe("relevance filters — WHERE clauses over real rows", () => {
       expect(job.relevanceTrack).toBe("internship");
       expect(job.isFresherEligible).toBe(true);
       expect(job.relevanceScore).toBeGreaterThanOrEqual(90);
-      expect(job.relevanceSignals).toContain("batch matches 2027 +10");
+      expect(job.relevanceSignals).toContain("batch 2027 named");
       expect(job.classifiedAt).not.toBeNull();
     });
 

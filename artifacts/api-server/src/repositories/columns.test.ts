@@ -74,12 +74,15 @@ const CLERK_ID = "user_columns_spec";
  * put it into `/api/applications` and `/api/bookmarks` the moment the column
  * landed, with nobody having decided that.
  *
+ * `relevanceByBatch` is every batch's score. A reader is sent their own as
+ * `relevanceScore`.
+ *
  * Adding a name here is a deliberate act. The "a column added to the schema does
  * not reach the API until it is listed" test below still has to pass, so a column
  * cannot be quietly excluded from both the payload and this baseline without the
  * exclusion being visible.
  */
-const JOB_COLUMNS_NEVER_EXPOSED = ["searchVector"] as const;
+const JOB_COLUMNS_NEVER_EXPOSED = ["searchVector", "relevanceByBatch"] as const;
 
 function withoutInternalColumns<T extends Record<string, unknown>>(job: T) {
   const copy = { ...job };
@@ -233,6 +236,12 @@ describe("repository column lists — response shape is unchanged", () => {
         ...JOB_KEYS_BEFORE_PHASE_1_5.slice(afterStatus),
       ],
     );
+  });
+
+  it("the other batches' scores never reach an API payload", async () => {
+    const { data } = await jobsRepository.findAll({}, { page: 1, limit: 20 });
+    expect(data.length).toBeGreaterThan(0);
+    expect(data[0]).not.toHaveProperty("relevanceByBatch");
   });
 
   it("search_vector never reaches an API payload", async () => {

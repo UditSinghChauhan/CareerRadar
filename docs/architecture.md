@@ -88,6 +88,12 @@ Sorts each posting into `internship` / `new_grad` / `early_career` /
 `not_relevant` and scores it 0–100. Deterministic rules, no LLM, for the same
 reason as the location normalizer: reproducibility across backfills.
 
+The score has two parts. `relevance_score` is the same for everyone.
+`relevance_by_batch` maps each graduation year the posting's batch text affects
+to that batch's whole score and reason. Reads go through
+`relevance/student-score.ts`, which picks the signed-in student's entry and
+falls back to the shared score.
+
 Current distribution over the 4,512 active rows: `not_relevant` 2,403,
 `internship` 1,226, `early_career` 500, `new_grad` 383.
 
@@ -317,7 +323,7 @@ left of the daily budget so an extra trigger cannot spend a second full batch.
 **What it scores is the top of the relevance ranking**, never arbitrary rows: a
 request spent on a `not_relevant` posting is one not spent on the internship at
 the top of the queue, so the selection filters on `is_fresher_eligible` and
-orders by `relevance_score DESC NULLS LAST`.
+orders by that student's own score, unclassified rows last.
 
 Nothing in the UI waits on any of it. The Jobs grid reads scores from a separate
 `GET /api/ai/match-scores` query and renders cards without it; the apply drawer's

@@ -10,7 +10,7 @@
  * The four §3.1 components on their own 0–100 scales, before their weights. `contributions` on a QueueItem is the same object after weighting.
  */
 export interface PriorityComponents {
-  /** The stored relevance score. Saturated in practice — hundreds of active rows sit at exactly 100, which is why the other three components decide the order. */
+  /** The student's own relevance score. Saturated in practice — hundreds of active rows sit at exactly 100, which is why the other three components decide the order. */
   relevanceScore: number;
   /** 100 within 72h, 80 within 7d, 40 within 30d, 10 with no deadline (or one over 30 days out, or already past). Currently 10 for every row, because the providers in use publish no deadlines — the reason strings say so explicitly rather than implying the term is separating anything. */
   deadlineUrgency: number;

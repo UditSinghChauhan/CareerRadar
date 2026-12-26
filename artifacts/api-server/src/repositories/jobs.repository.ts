@@ -28,7 +28,8 @@ import {
 import { type PaginationParams, buildPaginatedResult } from "../lib/pagination";
 import { FEATURED_METROS } from "../relevance/location";
 import type { RelevanceTrack } from "../relevance/classifier";
-import { companyColumns, jobColumns } from "./columns";
+import { studentScore } from "../relevance/student-score";
+import { companyColumns, jobColumnsFor } from "./columns";
 import { prefixTsQuery, useFullTextSearch } from "../lib/search-query";
 
 export type JobWithCompany = Job & { company: Company };
@@ -78,8 +79,14 @@ export interface JobFilters {
   isFresherEligible?: boolean;
   /** AND `relevance_track IN (...)`. Unclassified rows (NULL) never match. */
   relevanceTrack?: RelevanceTrack[];
-  /** AND `relevance_score >= n`. Unclassified rows (NULL) never match. */
+  /** AND the reader's score >= n. Unclassified rows (NULL) never match. */
   minRelevanceScore?: number;
+  /**
+   * Whose score this is. Not a filter: it decides what `minRelevanceScore`,
+   * the relevance sort and the returned score all read. Absent (or null) =
+   * the shared score, with no batch taken into account.
+   */
+  graduationYear?: number | null;
   // ── Phase 7. Everything the Jobs page used to filter in the browser.
   // Same rule as Phase 2.0 spelled out above, and now load-bearing: Phase 7
   // paginates server-side, so a browser-side pass would be filtering ONE PAGE
@@ -199,9 +206,9 @@ export function locationBucketCondition(locations: string[]) {
   return parts.length > 0 ? or(...parts) : undefined;
 }
 
-function buildJobSelect() {
+function buildJobSelect(graduationYear: number | null = null) {
   return db
-    .select({ ...jobColumns, company: companyColumns })
+    .select({ ...jobColumnsFor(graduationYear), company: companyColumns })
     .from(jobsTable)
     .innerJoin(companiesTable, eq(jobsTable.companyId, companiesTable.id));
 }
@@ -336,7 +343,12 @@ function buildConditions(filters: JobFilters) {
     conditions.push(inArray(jobsTable.relevanceTrack, filters.relevanceTrack));
   }
   if (filters.minRelevanceScore !== undefined) {
-    conditions.push(gte(jobsTable.relevanceScore, filters.minRelevanceScore));
+    conditions.push(
+      gte(
+        studentScore(filters.graduationYear ?? null),
+        filters.minRelevanceScore,
+      ),
+    );
   }
   if (filters.workModes && filters.workModes.length > 0) {
     conditions.push(inArray(jobsTable.workMode, filters.workModes));
@@ -399,12 +411,16 @@ function buildConditions(filters: JobFilters) {
  * straight off the index — measured on production, page 1 went from 3.88 ms
  * and 728 buffers to 0.15 ms and 66. Change the null placement on either side
  * and you both reorder the live feed and silently lose the index.
+ *
+ * A reader with a graduation year is ordered by their own score, which no
+ * index holds, so Postgres sorts the matching rows instead. See
+ * docs/phase-7-search-performance.md for what that costs.
  */
-function orderBy(sort: JobSort | undefined) {
+function orderBy(sort: JobSort | undefined, graduationYear: number | null) {
   switch (sort) {
     case "relevance":
       return [
-        sql`${jobsTable.relevanceScore} DESC NULLS LAST`,
+        sql`${studentScore(graduationYear)} DESC NULLS LAST`,
         desc(jobsTable.postedDate),
         desc(jobsTable.createdAt),
       ];
@@ -458,11 +474,12 @@ export const jobsRepository = {
       : filters;
     const where = buildConditions(resolved);
     const offset = (pagination.page - 1) * pagination.limit;
+    const graduationYear = filters.graduationYear ?? null;
 
     const [rows, countResult] = await Promise.all([
-      buildJobSelect()
+      buildJobSelect(graduationYear)
         .where(where)
-        .orderBy(...orderBy(sort))
+        .orderBy(...orderBy(sort, graduationYear))
         .limit(pagination.limit)
         .offset(offset),
       db
@@ -479,8 +496,13 @@ export const jobsRepository = {
     );
   },
 
-  async findById(id: string): Promise<JobWithCompany | null> {
-    const [row] = await buildJobSelect().where(eq(jobsTable.id, id));
+  async findById(
+    id: string,
+    graduationYear: number | null = null,
+  ): Promise<JobWithCompany | null> {
+    const [row] = await buildJobSelect(graduationYear).where(
+      eq(jobsTable.id, id),
+    );
     return (row as JobWithCompany) ?? null;
   },
 

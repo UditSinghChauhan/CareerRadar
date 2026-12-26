@@ -14,6 +14,7 @@ import {
   companiesTable,
   type JobMatchScore,
 } from "@workspace/db";
+import { studentScore } from "../relevance/student-score";
 
 export interface StoredScoreInput {
   profileId: string;
@@ -151,6 +152,9 @@ export const jobMatchScoresRepository = {
    * `profile_fingerprint` no longer matches — the skills or resume the score
    * was computed from have changed since.
    *
+   * "Top" is by the profile's own score, so the budget goes to the jobs that
+   * student sees first.
+   *
    * NULL relevance_score sorts last (`NULLS LAST`): an unclassified row is
    * not evidence of relevance, and letting NULL sort first would hand the
    * whole budget to rows the classifier has never seen.
@@ -158,8 +162,10 @@ export const jobMatchScoresRepository = {
   async selectUnscoredTopByRelevance(
     profileId: string,
     fingerprint: string,
+    graduationYear: number | null,
     limit: number,
   ): Promise<ScorableJob[]> {
+    const score = studentScore(graduationYear);
     return db
       .select({
         id: jobsTable.id,
@@ -171,7 +177,7 @@ export const jobMatchScoresRepository = {
         jobType: jobsTable.jobType,
         eligibleBranches: jobsTable.eligibleBranches,
         minCgpa: jobsTable.minCgpa,
-        relevanceScore: jobsTable.relevanceScore,
+        relevanceScore: score,
         companyName: companiesTable.name,
       })
       .from(jobsTable)
@@ -194,7 +200,7 @@ export const jobMatchScoresRepository = {
           ),
         ),
       )
-      .orderBy(sql`${jobsTable.relevanceScore} DESC NULLS LAST`)
+      .orderBy(sql`${score} DESC NULLS LAST`)
       .limit(limit);
   },
 

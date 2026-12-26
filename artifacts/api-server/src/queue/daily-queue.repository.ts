@@ -52,7 +52,8 @@ import {
   type Company,
   type Job,
 } from "@workspace/db";
-import { companyColumns, jobColumns } from "../repositories/columns";
+import { studentScore } from "../relevance/student-score";
+import { companyColumns, jobColumnsFor } from "../repositories/columns";
 import {
   explainPriority,
   normalizedTitleSql,
@@ -88,6 +89,8 @@ export interface DailyQueueOptions {
   clerkId: string;
   /** From `profiles.id`. Null when the user has no profile row yet. */
   profileId: string | null;
+  /** The batch to score for. Null when the student has not given a year. */
+  graduationYear: number | null;
   limit: number;
   now: Date;
   /**
@@ -145,7 +148,7 @@ interface RankedRow {
  */
 export function rankedQuery(options: DailyQueueOptions, dreamIds: string[]) {
   const components = priorityComponentsSql({
-    relevanceScore: sql`${jobsTable.relevanceScore}`,
+    relevanceScore: studentScore(options.graduationYear),
     deadline: sql`${jobsTable.deadline}`,
     postedDate: sql`${jobsTable.postedDate}`,
     companyId: sql`${jobsTable.companyId}`,
@@ -273,7 +276,10 @@ export async function dailyQueue(
     RankedRow & { eligibleCount: number; distinctCount: number }
   >;
 
-  const jobs = await findJobsByIds(rows.map((r) => r.id));
+  const jobs = await findJobsByIds(
+    rows.map((r) => r.id),
+    options.graduationYear,
+  );
   const queryMs = Date.now() - started;
 
   const items: QueueItem[] = [];
@@ -329,10 +335,11 @@ function withPreference(reasons: string[], miss: string | null): string[] {
 /** The full joined payload for the winners, in the shape /api/jobs returns. */
 async function findJobsByIds(
   ids: string[],
+  graduationYear: number | null,
 ): Promise<Map<string, JobWithCompany>> {
   if (ids.length === 0) return new Map();
   const rows = await db
-    .select({ ...jobColumns, company: companyColumns })
+    .select({ ...jobColumnsFor(graduationYear), company: companyColumns })
     .from(jobsTable)
     .innerJoin(companiesTable, eq(jobsTable.companyId, companiesTable.id))
     .where(inArray(jobsTable.id, ids));

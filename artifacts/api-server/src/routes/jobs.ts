@@ -23,9 +23,10 @@ import { captureService } from "../capture/capture.service";
 const router = Router();
 
 // Public, as it has always been. The Clerk session is read OPTIONALLY so a
-// signed-in caller gets their dismissed rows hidden (Phase 3.2); an anonymous
-// one gets the same unfiltered list as before. `clerkMiddleware` runs for the
-// whole app in app.ts, so getAuth here needs no extra wiring.
+// signed-in caller gets their dismissed rows hidden (Phase 3.2) and scores for
+// their own batch; an anonymous one gets every row and the shared score.
+// `clerkMiddleware` runs for the whole app in app.ts, so getAuth here needs no
+// extra wiring.
 router.get("/jobs", async (req, res) => {
   try {
     const result = await jobsService.list(
@@ -183,7 +184,9 @@ router.get("/jobs/deadlines/soon", async (req, res) => {
 router.get("/jobs/:id", async (req, res) => {
   const id = req.params["id"] as string;
   try {
-    const job = await jobsService.get(id);
+    const job = await jobsService.get(id, {
+      clerkId: getAuth(req)?.userId ?? null,
+    });
     if (!job) {
       res.status(404).json({ error: "Job not found" });
       return;

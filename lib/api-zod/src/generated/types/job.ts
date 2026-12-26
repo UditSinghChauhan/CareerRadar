@@ -59,7 +59,7 @@ export interface Job {
      */
   relevanceTrack?: JobRelevanceTrack;
   /**
-     * Phase 2.1. 0–100; 0 for not_relevant; null until classified.
+     * Phase 2.1. 0–100; 0 for not_relevant; null until classified. On /jobs, /jobs/{id} and /dashboard/today it is scored for the signed-in student's graduation year. Elsewhere, and for a caller with no year, no batch is taken into account.
      * @nullable
      */
   relevanceScore?: number | null;

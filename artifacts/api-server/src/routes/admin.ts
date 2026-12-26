@@ -93,10 +93,11 @@ router.post("/admin/backfill-location", requireOwner, async (req, res) => {
 
 // ─── POST /api/admin/backfill-relevance ───────────────────────────────────────
 // Classifies EVERY job row — relevance_track, relevance_score,
-// is_fresher_eligible, seniority_excluded, relevance_signals, classified_at —
+// relevance_by_batch, is_fresher_eligible, seniority_excluded,
+// relevance_signals, classified_at —
 // 500 rows at a time. Same shape and same reasons as backfill-location above:
 // no shell on Render, tsx script cannot live in the bundle, recompute-all and
-// idempotent, touches only the six derived columns.
+// idempotent, touches only the seven derived columns.
 //
 // Re-running it is also how the time-based modifiers (posted within 7 days,
 // over 45 days) stay current for rows the sync no longer rewrites.

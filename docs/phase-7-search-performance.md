@@ -70,6 +70,26 @@ Limit (actual time=4.771..4.777 rows=20.00 loops=1)   Execution Time: 4.875 ms
 Before it was 5.486 ms, so nothing regressed; it simply is not where the index helps. Deep pages
 are rare enough that keyset pagination was not worth the API change.
 
+### The per-student order
+
+Since 2026-12-26 a signed-in student with a graduation year is ranked by their own batch's score,
+`coalesce(relevance_by_batch -> '2027' ->> 'score', relevance_score)`. No index holds that value,
+so their feed is back to a scan and a top-N sort. Anonymous visitors, and students with no year,
+still sort by the plain column and keep the index.
+
+Measured on local PostgreSQL 16 with 4,500 generated rows (4,050 active, ~3 KB descriptions), not
+on production. Median of 40 runs of the whole call, page and count together:
+
+| Read | Shared score | Scored for 2027 |
+| --- | --- | --- |
+| Feed, page 1 | 3.9 ms | 10.5 ms |
+| Feed, fresher-eligible, score ≥ 80 | 2.5 ms | 6.0 ms |
+| Today's queue, ranking query | 20.5 ms | 20.9 ms |
+
+The queue already sorted a computed value, so it is unchanged. An index per graduation year would
+win the few milliseconds back at the price of a new index every summer, which is not worth it at
+this size.
+
 ---
 
 ## 2. Search — `search_vector` and `jobs_search_vector_idx`

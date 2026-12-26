@@ -24,6 +24,7 @@ import {
   jobsTable,
   notificationsTable,
 } from "@workspace/db";
+import { studentScore, studentSignals } from "../relevance/student-score";
 
 export const companyColumns = {
   id: companiesTable.id,
@@ -87,6 +88,19 @@ export const jobColumns = {
   createdAt: jobsTable.createdAt,
   updatedAt: jobsTable.updatedAt,
 } as const;
+
+/**
+ * `jobColumns` with the score and its reasons as a student graduating in
+ * `year` sees them. Same keys, same order. The applications and bookmarks
+ * reads keep the plain list: neither page shows a score.
+ */
+export function jobColumnsFor(year: number | null) {
+  return {
+    ...jobColumns,
+    relevanceScore: studentScore(year),
+    relevanceSignals: studentSignals(year),
+  };
+}
 
 export const applicationColumns = {
   id: applicationsTable.id,

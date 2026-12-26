@@ -113,11 +113,12 @@ router.get("/dashboard/today", requireAuth, async (req, res) => {
     // that moved mid-query would make the order non-deterministic.
     const now = new Date();
     const [profile, progress] = await Promise.all([
-      // The id (for dismissals) and the onboarding answer, in one probe of
-      // the unique index on clerk_id.
+      // The id (for dismissals), the batch to score for and the onboarding
+      // answer, in one probe of the unique index on clerk_id.
       db
         .select({
           id: profilesTable.id,
+          graduationYear: profilesTable.graduationYear,
           rolePreference: profilesTable.rolePreference,
           preferredLocations: profilesTable.preferredLocations,
         })
@@ -135,6 +136,7 @@ router.get("/dashboard/today", requireAuth, async (req, res) => {
     const queue = await dailyQueue({
       clerkId: clerkUserId,
       profileId: profile?.id ?? null,
+      graduationYear: profile?.graduationYear ?? null,
       limit,
       now,
       queueDay,

@@ -29,7 +29,6 @@ vi.mock("@google/generative-ai", () => ({
 import { eq } from "drizzle-orm";
 import { db, companiesTable, jobsTable } from "@workspace/db";
 import { getTestDb, truncateAll, type TestDb } from "../test/pglite";
-import { resetGraduationYearCache } from "../relevance/graduation-year";
 import { captureService, MANUAL_SOURCE_PLATFORM } from "./capture.service";
 
 const LINKEDIN_URL =
@@ -225,10 +224,7 @@ describe("captureService.confirm", () => {
 
   beforeEach(async () => {
     await truncateAll(testDb);
-    resetGraduationYearCache();
-    vi.stubEnv("RELEVANCE_GRADUATION_YEAR", "2027");
   });
-  afterEach(() => vi.unstubAllEnvs());
 
   const draft = {
     title: "Software Development Engineer Intern - 2027",

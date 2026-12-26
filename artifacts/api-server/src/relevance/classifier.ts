@@ -47,6 +47,13 @@
  * present +5, posted ≤ 7 days +10, posted > 45 days −20, batch names a year
  * that excludes the user −40 (job text is sloppy — demote, don't exclude).
  *
+ * THE BATCH MODIFIERS DEPEND ON WHO IS LOOKING, so they are never in `score`.
+ * `score` is the same for everyone; `byBatch` holds the finished score for
+ * each graduation year the batch text says something about, and a read picks
+ * the signed-in student's entry (relevance/student-score.ts). Each entry is
+ * capped after its modifier, so a posting worth 110 before the cap is 70 for
+ * an excluded batch, not 60.
+ *
  * BATCH TEXT IS OFTEN INCLUSIVE OF THE USER (measured on the 71 live rows the
  * −40 hit on 2026-09-15). "2026 freshers & final-year student" names 2026 but
  * is addressed to whoever is in their final year right now — which in
@@ -88,9 +95,22 @@ export const RELEVANCE_TRACKS: readonly RelevanceTrack[] = [
   "not_relevant",
 ] as const;
 
+/** What a posting's batch text means for one graduation year. */
+export interface BatchScore {
+  /**
+   * Matched, explicitly addressed ("final-year students"), open-ended from a
+   * floor, neutralised by "pursuing", or excluded.
+   */
+  verdict: "match" | "final_year" | "open_ended" | "pursuing" | "excluded";
+  /** 0–100, the whole score for that year and not a delta. */
+  score: number;
+  /** The reason, in the same voice as `RelevanceResult.signals`. */
+  signal: string;
+}
+
 export interface RelevanceResult {
   track: RelevanceTrack;
-  /** 0–100. Always 0 for not_relevant. */
+  /** 0–100, before any batch modifier. Always 0 for not_relevant. */
   score: number;
   /** True for every track except not_relevant. */
   isFresherEligible: boolean;
@@ -99,17 +119,10 @@ export interface RelevanceResult {
   /** Batch years named in the text (or by the provider), e.g. [2027]. Ranges expanded. */
   inferredBatches: number[];
   /**
-   * How the batch text reads for the user's year: matched, explicitly
-   * addressed ("final-year students"), open-ended from a floor, neutralised
-   * by "pursuing", excluded, or not named / no year to compare against.
+   * Graduation year → score, for the years in `scoredBatches()`. A year with
+   * no entry (or a posting that names no batch) is worth plain `score`.
    */
-  batchVerdict:
-    | "match"
-    | "final_year"
-    | "open_ended"
-    | "pursuing"
-    | "excluded"
-    | "none";
+  byBatch: Record<string, BatchScore>;
   /** Human-readable reasons, in the order they fired. Shown on hover in the UI. */
   signals: string[];
 }
@@ -129,11 +142,6 @@ export interface ClassifyJobInput {
   eligibleBatch?: number[] | null;
   deadline?: Date | string | null;
   postedDate?: Date | string | null;
-  /**
-   * The user's graduation year. A batch that includes it is +10; one that
-   * explicitly excludes it is −40. Omit for a user-agnostic score.
-   */
-  graduationYear?: number | null;
   /** Injectable clock for the recency modifiers and the batch window. */
   now?: Date;
 }
@@ -346,6 +354,15 @@ export function finalYearBatch(now: Date): number {
   return now.getMonth() >= 5 ? now.getFullYear() + 1 : now.getFullYear();
 }
 
+/**
+ * The graduation years worth a score of their own: two years back, for
+ * graduates still applying as freshers, to five ahead, for a first-year on a
+ * five-year degree.
+ */
+export function scoredBatches(now: Date): number[] {
+  return Array.from({ length: 8 }, (_, i) => now.getFullYear() - 2 + i);
+}
+
 /** Years named in the text, restricted to the window the spec allows. */
 export function inferBatches(
   text: string,
@@ -403,6 +420,60 @@ export function inferBatchContext(
     pursuing: PURSUING_RE.test(text),
     restricted: BATCH_ONLY_RE.test(text),
   };
+}
+
+/** How the batch text reads for year `y`, or null when it says nothing. */
+function readBatch(
+  batch: BatchContext,
+  y: number,
+  now: Date,
+): (Omit<BatchScore, "score"> & { delta: number }) | null {
+  if (batch.finalYear && y === finalYearBatch(now)) {
+    // The posting is talking to the student directly. Beats a generic match
+    // and beats any year it also names ("2026 freshers & final-year
+    // student" names 2026 and means 2027 too).
+    return {
+      verdict: "final_year",
+      delta: 15,
+      signal: "addressed to final-year students +15",
+    };
+  }
+  if (batch.batches.includes(y)) {
+    return {
+      verdict: "match",
+      delta: 10,
+      signal: `batch matches ${y} +10`,
+    };
+  }
+  if (batch.openFrom !== null && y >= batch.openFrom) {
+    return {
+      verdict: "open_ended",
+      delta: 10,
+      signal: `batch ${batch.openFrom} or later includes ${y} +10`,
+    };
+  }
+  if (batch.batches.length === 0 && batch.openFrom === null) return null;
+  if (batch.batches.length > 0 && batch.pursuing && !batch.restricted) {
+    return {
+      verdict: "pursuing",
+      delta: 0,
+      signal:
+        "batch names another year but pursuing students welcome — no penalty",
+    };
+  }
+  // Sloppy job text names one year and means "or thereabouts" often enough
+  // that this is a demotion, not an exclusion (§2.1).
+  return {
+    verdict: "excluded",
+    delta: -40,
+    signal: batch.pursuing
+      ? `batch excludes ${y} −40, "only" outranks "pursuing"`
+      : `batch excludes ${y} −40`,
+  };
+}
+
+function clampScore(raw: number): number {
+  return Math.max(0, Math.min(100, Math.round(raw)));
 }
 
 // ─── The classifier ───────────────────────────────────────────────────────────
@@ -496,7 +567,7 @@ export function classifyJob(input: ClassifyJobInput): RelevanceResult {
       isFresherEligible: false,
       seniorityExcluded,
       inferredBatches,
-      batchVerdict: "none",
+      byBatch: {},
       signals,
     };
   }
@@ -521,46 +592,8 @@ export function classifyJob(input: ClassifyJobInput): RelevanceResult {
     signals.push("on-site outside India −25");
   }
 
-  let batchVerdict: RelevanceResult["batchVerdict"] = "none";
   if (inferredBatches.length > 0) {
     signals.push(`batch ${inferredBatches.join("/")} named`);
-  }
-  if (input.graduationYear != null) {
-    const y = input.graduationYear;
-    if (batch.finalYear && y === finalYearBatch(now)) {
-      // The posting is talking to the user directly. Beats a generic match
-      // and beats any year it also names ("2026 freshers & final-year
-      // student" names 2026 and means 2027 too).
-      score += 15;
-      batchVerdict = "final_year";
-      signals.push("addressed to final-year students +15");
-    } else if (inferredBatches.includes(y)) {
-      score += 10;
-      batchVerdict = "match";
-      signals.push(`batch matches ${y} +10`);
-    } else if (batch.openFrom !== null && y >= batch.openFrom) {
-      score += 10;
-      batchVerdict = "open_ended";
-      signals.push(`batch ${batch.openFrom} or later includes ${y} +10`);
-    } else if (
-      inferredBatches.length > 0 &&
-      batch.pursuing &&
-      !batch.restricted
-    ) {
-      batchVerdict = "pursuing";
-      signals.push(
-        `batch names another year but pursuing students welcome — no penalty`,
-      );
-    } else if (inferredBatches.length > 0 || batch.openFrom !== null) {
-      if (batch.pursuing && batch.restricted) {
-        signals.push("batch says only — pursuing does not reopen it");
-      }
-      // Sloppy job text names one year and means "or thereabouts" often
-      // enough that this is a demotion, not an exclusion (§2.1).
-      score -= 40;
-      batchVerdict = "excluded";
-      signals.push(`batch excludes ${y} −40`);
-    }
   }
 
   if (toDate(input.deadline)) {
@@ -589,15 +622,21 @@ export function classifyJob(input: ClassifyJobInput): RelevanceResult {
     signals.push("non-technical role in title −20");
   }
 
-  score = Math.max(0, Math.min(100, Math.round(score)));
+  const byBatch: RelevanceResult["byBatch"] = {};
+  for (const y of scoredBatches(now)) {
+    const read = readBatch(batch, y, now);
+    if (!read) continue;
+    const { delta, ...entry } = read;
+    byBatch[y] = { ...entry, score: clampScore(score + delta) };
+  }
 
   return {
     track,
-    score,
+    score: clampScore(score),
     isFresherEligible: true,
     seniorityExcluded: false,
     inferredBatches,
-    batchVerdict,
+    byBatch,
     signals,
   };
 }
@@ -661,8 +700,8 @@ function classifyNonIntern(
 /**
  * The column shape for `jobs`, so the write-time normaliser and the backfill
  * cannot drift. `inferredBatches` is deliberately not persisted: it is not a
- * column the spec adds, `eligibleBatch` belongs to the provider/user, and the
- * batch verdict is already in the score and the signals.
+ * column the spec adds, `eligibleBatch` belongs to the provider/user, and what
+ * the batches mean for each year is already in `byBatch`.
  */
 export function toRelevanceColumns(
   r: RelevanceResult,
@@ -670,6 +709,7 @@ export function toRelevanceColumns(
 ): {
   relevanceTrack: RelevanceTrack;
   relevanceScore: number;
+  relevanceByBatch: Record<string, BatchScore>;
   isFresherEligible: boolean;
   seniorityExcluded: boolean;
   relevanceSignals: string[];
@@ -678,6 +718,7 @@ export function toRelevanceColumns(
   return {
     relevanceTrack: r.track,
     relevanceScore: r.score,
+    relevanceByBatch: r.byBatch,
     isFresherEligible: r.isFresherEligible,
     seniorityExcluded: r.seniorityExcluded,
     relevanceSignals: r.signals,
