@@ -67,6 +67,7 @@ import type {
 } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { useAppliedToast } from "@/lib/apply";
 import { isDemoReadOnly } from "@/lib/demo";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -435,6 +436,7 @@ export function JobsPage() {
   );
 
   const { mutateAsync: createApplication } = useCreateApplication();
+  const showApplied = useAppliedToast();
 
   // Per-job, not the mutation's global isPending: one in-flight apply must not
   // disable the Apply button on every other card in the list.
@@ -469,13 +471,18 @@ export function JobsPage() {
       );
 
       try {
-        await createApplication({
+        const application = await createApplication({
           data: {
             jobId,
             status,
             ...(status === "applied" ? { appliedDate } : {}),
           },
         });
+        if (status === "applied") {
+          showApplied(application, {
+            wasSaved: previous?.[jobId] === "saved",
+          });
+        }
       } catch (err) {
         if (previous) queryClient.setQueryData(statusMapQueryKey, previous);
         else queryClient.removeQueries({ queryKey: statusMapQueryKey });
@@ -514,6 +521,7 @@ export function JobsPage() {
       queryClient,
       statusMapQueryKey,
       createApplication,
+      showApplied,
       clearPending,
       hideApplied,
     ],

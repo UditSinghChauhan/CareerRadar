@@ -4,10 +4,22 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useApply } from "@/lib/apply";
 import { CompanyMark } from "@/components/company-mark";
 import { deadlineInfo, URGENCY_TEXT } from "@/lib/deadline";
 
-function ClosingSoonCard({ job }: { job: Job }) {
+function ClosingSoonCard({
+  job,
+  applied,
+  onApply,
+  isPending,
+}: {
+  job: Job;
+  applied: boolean;
+  onApply: (jobId: string, applyUrl: string) => void;
+  isPending: boolean;
+}) {
   const company = job.company;
   const left = job.deadline ? deadlineInfo(job.deadline) : null;
 
@@ -36,16 +48,21 @@ function ClosingSoonCard({ job }: { job: Job }) {
           )}
         </p>
       </div>
-      {job.applyUrl && (
-        <a
-          href={job.applyUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="shrink-0 text-primary transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
-          aria-label={`Apply for ${job.title}`}
-        >
-          <ExternalLink className="h-3.5 w-3.5" />
-        </a>
+      {applied ? (
+        <span className="shrink-0 text-xs text-muted-foreground">Applied</span>
+      ) : (
+        job.applyUrl && (
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8 shrink-0 text-primary"
+            aria-label={`Apply to ${job.title} (opens the posting)`}
+            disabled={isPending}
+            onClick={() => onApply(job.id, job.applyUrl as string)}
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Button>
+        )
       )}
     </div>
   );
@@ -53,6 +70,7 @@ function ClosingSoonCard({ job }: { job: Job }) {
 
 export function ClosingSoon() {
   const { data: jobs, isLoading } = useGetJobsClosingSoon({ days: 7 });
+  const { apply, pending, statuses } = useApply();
 
   return (
     <Card className="flex flex-col">
@@ -92,7 +110,13 @@ export function ClosingSoon() {
         ) : (
           <div>
             {jobs.slice(0, 8).map((job) => (
-              <ClosingSoonCard key={job.id} job={job} />
+              <ClosingSoonCard
+                key={job.id}
+                job={job}
+                applied={(statuses?.[job.id] ?? "saved") !== "saved"}
+                onApply={apply}
+                isPending={pending.has(job.id)}
+              />
             ))}
           </div>
         )}

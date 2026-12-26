@@ -121,6 +121,26 @@ describe("applicationsService", () => {
       ).rejects.toThrow(/already applied/i);
     });
 
+    it("moves a saved job to applied, keeping its notes, and still refuses a second apply", async () => {
+      const jobId = await makeJob("SDE Intern");
+      const saved = await applicationsService.create(CLERK_ID, {
+        jobId,
+        notes: "ask Priya for a referral",
+      });
+      const applied = await applicationsService.create(CLERK_ID, {
+        jobId,
+        status: "applied",
+      });
+
+      expect(applied.id).toBe(saved.id);
+      expect(applied.status).toBe("applied");
+      expect(applied.notes).toBe("ask Priya for a referral");
+      expect(applied.appliedDate).toBeInstanceOf(Date);
+      await expect(
+        applicationsService.create(CLERK_ID, { jobId, status: "applied" }),
+      ).rejects.toThrow(/already applied/i);
+    });
+
     it("is scoped per user — another user may apply to the same job", async () => {
       const jobId = await makeJob("SDE Intern");
       await applicationsService.create(CLERK_ID, { jobId });
@@ -158,6 +178,26 @@ describe("applicationsService", () => {
       });
       return app.id;
     }
+
+    it("dates a saved job moved to applied by hand, and never redates one", async () => {
+      const jobId = await makeJob("SDE Intern");
+      const { id } = await applicationsService.create(CLERK_ID, { jobId });
+      await applicationsService.update(id, CLERK_ID, { status: "applied" });
+      const first = (await rawRow(id)).appliedDate;
+      expect(first).toBeInstanceOf(Date);
+
+      await applicationsService.update(id, CLERK_ID, {
+        status: "interview_pending",
+      });
+      await applicationsService.update(id, CLERK_ID, { status: "applied" });
+      expect((await rawRow(id)).appliedDate).toEqual(first);
+
+      await applicationsService.update(id, CLERK_ID, {
+        status: "saved",
+        appliedDate: null,
+      });
+      expect((await rawRow(id)).appliedDate).toBeNull();
+    });
 
     it("null clears the column; undefined leaves it alone", async () => {
       const id = await seed();

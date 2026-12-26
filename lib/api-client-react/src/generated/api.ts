@@ -1941,6 +1941,7 @@ export const getCreateApplicationUrl = () => {
 }
 
 /**
+ * A job already saved moves to applied when that is the status sent, and keeps its notes. Any other existing application is a 409.
  * @summary Create an application
  */
 export const createApplication = async (applicationInput: ApplicationInput, options?: RequestInit): Promise<Application> => {

@@ -505,8 +505,8 @@ paths:
         - in: query
           name: hideApplied
           description: >-
-            Phase 7. Hide rows the signed-in caller already has an application
-            for, in any pipeline stage. Ignored for an anonymous caller, who
+            Phase 7. Hide rows the signed-in caller has applied to, whatever
+            stage it has reached. A row only saved stays. Ignored for an anonymous caller, who
             has no applications.
           schema:
             type: boolean
@@ -844,6 +844,9 @@ paths:
       operationId: createApplication
       tags: [applications]
       summary: Create an application
+      description: >-
+        A job already saved moves to applied when that is the status sent, and
+        keeps its notes. Any other existing application is a 409.
       security:
         - clerkAuth: []
       requestBody:
@@ -861,6 +864,8 @@ paths:
                 $ref: "#/components/schemas/Application"
         "401":
           description: Unauthorized
+        "409":
+          description: Already applied
 
   # Declared before /applications/{id} so the literal path wins over the
   # path parameter when a router matches routes in declaration order.

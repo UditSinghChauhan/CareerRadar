@@ -40,6 +40,7 @@ import {
   type TableSortKey,
 } from "@/components/applications/application-table";
 import { ApplicationDrawer } from "@/components/applications/application-drawer";
+import { ConfirmDelete } from "@/components/applications/confirm-delete";
 import {
   STATUS_LABELS,
   STATUS_ORDER,
@@ -339,29 +340,34 @@ export function ApplicationsPage() {
     [selectedIds, updateApplication, invalidateAll],
   );
 
-  const bulkDelete = useCallback(async () => {
-    const ids = [...selectedIds];
-    const results = await Promise.allSettled(
-      ids.map((id) => deleteApplication({ id })),
-    );
-    const failed = results.filter((r) => r.status === "rejected").length;
+  // What the confirmation is about; null while it is closed.
+  const [deleting, setDeleting] = useState<string[] | null>(null);
 
-    invalidateAll();
-    setSelectedIds(new Set());
-
-    if (
-      results.some((r) => r.status === "rejected" && isDemoReadOnly(r.reason))
-    ) {
-      return;
-    }
-    if (failed > 0) {
-      toast.error(`${failed} of ${ids.length} could not be deleted`);
-    } else {
-      toast.success(
-        `Deleted ${ids.length} application${ids.length === 1 ? "" : "s"}`,
+  const deleteAll = useCallback(
+    async (ids: string[]) => {
+      const results = await Promise.allSettled(
+        ids.map((id) => deleteApplication({ id })),
       );
-    }
-  }, [selectedIds, deleteApplication, invalidateAll]);
+      const failed = results.filter((r) => r.status === "rejected").length;
+
+      invalidateAll();
+      setSelectedIds(new Set());
+
+      if (
+        results.some((r) => r.status === "rejected" && isDemoReadOnly(r.reason))
+      ) {
+        return;
+      }
+      if (failed > 0) {
+        toast.error(`${failed} of ${ids.length} could not be deleted`);
+      } else {
+        toast.success(
+          `Deleted ${ids.length} application${ids.length === 1 ? "" : "s"}`,
+        );
+      }
+    },
+    [deleteApplication, invalidateAll],
+  );
 
   const drawerApplication = applications.find((a) => a.id === drawerId) ?? null;
 
@@ -452,7 +458,7 @@ export function ApplicationsPage() {
             size="sm"
             variant="ghost"
             className="h-7 gap-1.5 px-2 text-xs text-destructive hover:text-destructive"
-            onClick={() => void bulkDelete()}
+            onClick={() => setDeleting([...selectedIds])}
           >
             <Trash2 className="h-3.5 w-3.5" />
             Delete
@@ -512,7 +518,16 @@ export function ApplicationsPage() {
         open={drawerId !== null}
         onOpenChange={(open) => !open && setDrawerId(null)}
         onSave={applyUpdate}
+        onDelete={(id) => setDeleting([id])}
         isSaving={isUpdating}
+      />
+      <ConfirmDelete
+        count={deleting?.length ?? 0}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => {
+          if (deleting) void deleteAll(deleting);
+          setDrawerId(null);
+        }}
       />
     </div>
   );
