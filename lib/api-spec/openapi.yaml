@@ -1646,7 +1646,8 @@ components:
           description: Null clears it.
           type: ["integer", "null"]
         cgpa:
-          type: number
+          description: Null clears it.
+          type: ["number", "null"]
         skills:
           type: array
           items:

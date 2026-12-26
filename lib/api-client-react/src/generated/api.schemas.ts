@@ -226,7 +226,11 @@ export interface ProfileInput {
      * @nullable
      */
   graduationYear?: number | null;
-  cgpa?: number;
+  /**
+     * Null clears it.
+     * @nullable
+     */
+  cgpa?: number | null;
   skills?: string[];
   resumeUrl?: string;
   linkedinUrl?: string;

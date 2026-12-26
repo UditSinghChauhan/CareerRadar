@@ -31,23 +31,20 @@ import { toast } from "sonner";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { isDemoReadOnly } from "@/lib/demo";
 
+/** An emptied box is null, which clears the field; coercing it would save 0. */
+const optionalNumber = (min: number, max: number) =>
+  z.preprocess(
+    (value) => (value === "" ? null : value),
+    z.coerce.number().min(min).max(max).nullish(),
+  );
+
 const profileSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
   college: z.string().optional(),
   degree: z.string().optional(),
   branch: z.string().optional(),
-  graduationYear: z.coerce
-    .number()
-    .min(2000)
-    .max(2040)
-    .optional()
-    .or(z.literal("").transform(() => undefined)),
-  cgpa: z.coerce
-    .number()
-    .min(0)
-    .max(10)
-    .optional()
-    .or(z.literal("").transform(() => undefined)),
+  graduationYear: optionalNumber(2000, 2040),
+  cgpa: optionalNumber(0, 10),
   skills: z.string().optional(), // We'll manage it as a comma-separated string for simplicity in the UI
   resumeUrl: z.string().url("Must be a valid URL").optional().or(z.literal("")),
   linkedinUrl: z
@@ -205,8 +202,7 @@ export function ProfilePage() {
         <CardHeader>
           <CardTitle>Personal information</CardTitle>
           <CardDescription>
-            Update your academic records and resume. These will be used to track
-            your completeness.
+            Change or clear any of these at any time.
           </CardDescription>
         </CardHeader>
 
@@ -234,15 +230,6 @@ export function ProfilePage() {
               style={{ width: `${completeness}%` }}
             />
           </div>
-          {completeness < 100 && (
-            <p className="text-[11px] text-muted-foreground mt-1.5">
-              {completeness < 40
-                ? "Add your details to get personalised job recommendations."
-                : completeness < 80
-                  ? "Almost there — fill remaining fields to unlock full recommendations."
-                  : "Just a few more fields to complete your profile."}
-            </p>
-          )}
         </div>
 
         <CardContent>
@@ -314,7 +301,7 @@ export function ProfilePage() {
                       <FormControl>
                         <Input
                           type="number"
-                          placeholder="2025"
+                          placeholder="2027"
                           {...field}
                           value={field.value || ""}
                         />
