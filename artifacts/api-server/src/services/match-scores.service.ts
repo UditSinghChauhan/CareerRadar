@@ -229,13 +229,10 @@ export async function profileForClerkId(clerkUserId: string) {
   const [profile] = await db
     .select({
       id: profilesTable.id,
-      name: profilesTable.name,
       skills: profilesTable.skills,
       degree: profilesTable.degree,
       branch: profilesTable.branch,
-      college: profilesTable.college,
       graduationYear: profilesTable.graduationYear,
-      cgpa: profilesTable.cgpa,
       resumeUrl: profilesTable.resumeUrl,
     })
     .from(profilesTable)

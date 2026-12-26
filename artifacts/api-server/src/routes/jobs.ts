@@ -17,6 +17,7 @@ import {
   jobDismissalsRepository,
   resolveProfileId,
 } from "../repositories/jobDismissals.repository";
+import { requireOwner } from "../middlewares/requireOwner";
 import { captureService } from "../capture/capture.service";
 
 const router = Router();
@@ -197,7 +198,7 @@ router.get("/jobs/:id", async (req, res) => {
   }
 });
 
-router.post("/jobs", requireAuth, async (req, res) => {
+router.post("/jobs", requireOwner, async (req, res) => {
   const parsed = CreateJobBody.safeParse(req.body);
   if (!parsed.success) {
     res
@@ -227,7 +228,7 @@ router.post("/jobs", requireAuth, async (req, res) => {
   }
 });
 
-router.put("/jobs/:id", requireAuth, async (req, res) => {
+router.put("/jobs/:id", requireOwner, async (req, res) => {
   const id = req.params["id"] as string;
   const parsed = UpdateJobBody.safeParse(req.body);
   if (!parsed.success) {
@@ -253,7 +254,7 @@ router.put("/jobs/:id", requireAuth, async (req, res) => {
   }
 });
 
-router.delete("/jobs/:id", requireAuth, async (req, res) => {
+router.delete("/jobs/:id", requireOwner, async (req, res) => {
   const id = req.params["id"] as string;
   try {
     const job = await jobsService.close(id);

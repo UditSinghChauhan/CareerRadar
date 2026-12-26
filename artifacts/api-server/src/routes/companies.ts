@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { companiesService } from "../services/companies.service";
 import { CreateCompanyBody } from "@workspace/api-zod";
-import { requireAuth } from "../middlewares/requireAuth";
+import { requireOwner } from "../middlewares/requireOwner";
 
 const router = Router();
 
@@ -15,7 +15,7 @@ router.get("/companies", async (req, res) => {
   }
 });
 
-router.post("/companies", requireAuth, async (req, res) => {
+router.post("/companies", requireOwner, async (req, res) => {
   const parsed = CreateCompanyBody.safeParse(req.body);
   if (!parsed.success) {
     res

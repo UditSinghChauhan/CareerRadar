@@ -148,6 +148,18 @@ export const UpdateProfileResponse = zod.object({
 
 
 /**
+ * @summary Delete the current user's data and sign-in, for good
+ */
+export const DeleteAccountResponse = zod.void()
+
+
+/**
+ * @summary Everything stored about the current user
+ */
+export const ExportAccountResponse = zod.record(zod.string(), zod.unknown())
+
+
+/**
  * @summary Get current user's settings
  */
 export const getSettingsResponseDailyApplicationTargetMax = 100;
@@ -211,6 +223,22 @@ export const GetDashboardSummaryResponse = zod.object({
   "bookmarksCount": zod.number().optional(),
   "activeJobsCount": zod.number().optional(),
   "byStatus": zod.record(zod.string(), zod.number()).optional()
+})
+
+
+/**
+ * The companies whose jobs the user bookmarked, or, before the first bookmark, the ones with the most open roles.
+ * @summary Companies to watch, with the roles each has open to freshers
+ */
+export const GetDashboardCompaniesResponse = zod.object({
+  "bookmarked": zod.boolean().describe('False when these are the top hirers, not the user\'s own.'),
+  "companies": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "logoUrl": zod.string().nullish(),
+  "website": zod.string().nullish(),
+  "openRoles": zod.number().describe('Active roles a fresher can apply to.')
+}))
 })
 
 

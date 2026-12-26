@@ -73,14 +73,18 @@ export interface MatchScoreResult {
   recommendations: string[]; // Actionable advice
 }
 
+/**
+ * Everything about a student that leaves for Google, and all of it: what a job
+ * can be compared with. Not who they are. On the Gemini API's free tier Google
+ * may use what it is sent to improve its products and have people read it, and
+ * its terms ask for no personal information, so a name, college or CGPA does
+ * not belong here.
+ */
 export interface UserProfileData {
-  name: string;
   skills: string[];
   degree?: string | null;
   branch?: string | null;
-  college?: string | null;
   graduationYear?: number | null;
-  cgpa?: number | null;
 }
 
 export interface JobData {
@@ -92,7 +96,6 @@ export interface JobData {
   location?: string | null;
   jobType?: string | null;
   eligibleBranches?: string[] | null;
-  minCgpa?: number | null;
 }
 
 // ─── Quota ───────────────────────────────────────────────────────────────────
@@ -290,9 +293,7 @@ STUDENT PROFILE:
 - Skills: ${profile.skills.length > 0 ? profile.skills.join(", ") : "Not specified"}
 - Degree: ${profile.degree ?? "Not specified"}
 - Branch: ${profile.branch ?? "Not specified"}
-- College: ${profile.college ?? "Not specified"}
 - Graduation Year: ${profile.graduationYear ?? "Not specified"}
-- CGPA: ${profile.cgpa ?? "Not specified"}
 
 JOB LISTING:
 - Title: ${job.title}
@@ -303,7 +304,6 @@ JOB LISTING:
 - Requirements: ${(job.requirements ?? "Not provided").slice(0, 500)}
 - Required Skills: ${job.requiredSkills?.join(", ") ?? "Not specified"}
 - Eligible Branches: ${job.eligibleBranches?.join(", ") ?? "Not specified"}
-- Minimum CGPA: ${job.minCgpa ?? "Not specified"}
 
 "missingSkills" is the field that matters most: list the concrete skills this
 job asks for that the student's profile does not show, most important first, at

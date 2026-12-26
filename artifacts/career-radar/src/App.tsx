@@ -10,6 +10,7 @@ import {
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 import {
+  Link,
   Switch,
   Route,
   useLocation,
@@ -56,6 +57,9 @@ const SettingsPage = lazy(() =>
 );
 const WelcomePage = lazy(() =>
   import("@/pages/welcome").then((m) => ({ default: m.WelcomePage })),
+);
+const PrivacyPage = lazy(() =>
+  import("@/pages/privacy").then((m) => ({ default: m.PrivacyPage })),
 );
 const DemoPage = lazy(() =>
   import("@/pages/demo").then((m) => ({ default: m.DemoPage })),
@@ -257,6 +261,12 @@ function SignUpPage() {
           signInUrl={`${basePath}/sign-in`}
         />
         <DemoLink className="text-[14px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" />
+        <Link
+          href="/privacy"
+          className="text-[14px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          What happens to your details
+        </Link>
       </div>
     </div>
   );
@@ -390,6 +400,11 @@ function ClerkProviderWithRoutes() {
           <Route path="/demo">
             <Suspense fallback={null}>
               <DemoPage />
+            </Suspense>
+          </Route>
+          <Route path="/privacy">
+            <Suspense fallback={null}>
+              <PrivacyPage />
             </Suspense>
           </Route>
           <Route path="/welcome">

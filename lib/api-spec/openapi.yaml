@@ -16,6 +16,8 @@ tags:
     description: User profile management
   - name: settings
     description: User settings management
+  - name: account
+    description: A student's own copy of their data, and its deletion
   - name: dashboard
     description: Dashboard summary and stats
   - name: companies
@@ -160,6 +162,40 @@ paths:
         "401":
           description: Unauthorized
 
+  /account:
+    delete:
+      operationId: deleteAccount
+      tags: [account]
+      summary: Delete the current user's data and sign-in, for good
+      security:
+        - clerkAuth: []
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+        "500":
+          description: >-
+            Not finished. Safe to send again: what is already gone stays gone.
+
+  /account/export:
+    get:
+      operationId: exportAccount
+      tags: [account]
+      summary: Everything stored about the current user
+      security:
+        - clerkAuth: []
+      responses:
+        "200":
+          description: One object per kind of record, meant to be saved as a file
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "401":
+          description: Unauthorized
+
   /settings:
     get:
       operationId: getSettings
@@ -212,6 +248,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardSummary"
+        "401":
+          description: Unauthorized
+
+  /dashboard/companies:
+    get:
+      operationId: getDashboardCompanies
+      tags: [dashboard]
+      summary: Companies to watch, with the roles each has open to freshers
+      description: >-
+        The companies whose jobs the user bookmarked, or, before the first
+        bookmark, the ones with the most open roles.
+      security:
+        - clerkAuth: []
+      responses:
+        "200":
+          description: Most open roles first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardCompanies"
         "401":
           description: Unauthorized
 
@@ -2040,6 +2096,31 @@ components:
           type: boolean
 
     # ─── Company ────────────────────────────────────────────────────────────────
+
+    DashboardCompanies:
+      type: object
+      required: [bookmarked, companies]
+      properties:
+        bookmarked:
+          description: False when these are the top hirers, not the user's own.
+          type: boolean
+        companies:
+          type: array
+          items:
+            type: object
+            required: [id, name, openRoles]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              logoUrl:
+                type: ["string", "null"]
+              website:
+                type: ["string", "null"]
+              openRoles:
+                description: Active roles a fresher can apply to.
+                type: integer
 
     Company:
       type: object

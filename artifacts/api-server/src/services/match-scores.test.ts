@@ -77,13 +77,10 @@ function deps(generate: ReturnType<typeof countingGenerate>): MatchScoreDeps {
 }
 
 const PROFILE = {
-  name: "Test User",
   skills: ["TypeScript", "SQL", "React"],
   degree: "B.Tech",
   branch: "IT",
-  college: "NSUT",
   graduationYear: 2027,
-  cgpa: 8.4,
   resumeUrl: null as string | null,
 };
 
@@ -96,7 +93,6 @@ const JOB = {
   location: "Bengaluru",
   jobType: "internship",
   eligibleBranches: ["IT"],
-  minCgpa: 7,
 };
 
 beforeAll(async () => {
@@ -113,7 +109,7 @@ beforeEach(async () => {
     .insert(profilesTable)
     .values({
       clerkId: "user_phase8",
-      name: PROFILE.name,
+      name: "Test User",
       email: "phase8@example.com",
       skills: PROFILE.skills,
     })
@@ -260,18 +256,16 @@ describe("the recompute rule", () => {
   /**
    * The reason the row stores a fingerprint of two fields instead of comparing
    * `profiles.updated_at` against `computed_at`. On the live table, invalidating
-   * on any profile edit would mean up to 2,100 recomputes because a CGPA
-   * changed — and the prompt does not even read it in a way that could move a
-   * score more than noise.
+   * on any profile edit would mean up to 2,100 recomputes because a degree was
+   * reworded, which moves a score by no more than noise.
    */
   it("does NOT recompute when an unrelated profile field changes", async () => {
     const generate = countingGenerate();
     await getOrCompute(input(), deps(generate));
 
-    const withNewCgpa = input();
-    withNewCgpa.profile.cgpa = 9.1;
-    withNewCgpa.profile.college = "Somewhere Else";
-    await getOrCompute(withNewCgpa, deps(generate));
+    const reworded = input();
+    reworded.profile.degree = "Bachelor of Technology";
+    await getOrCompute(reworded, deps(generate));
 
     expect(generate).toHaveBeenCalledTimes(1);
   });

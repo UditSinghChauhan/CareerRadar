@@ -23,7 +23,7 @@
 
 import { test as base, expect, type Page } from "@playwright/test";
 import { clerk, setupClerkTestingToken } from "@clerk/testing/playwright";
-import { E2E_EMAIL } from "./global-setup";
+import { E2E_EMAIL } from "./test-user.mjs";
 import { resetApplications, resetNotifications } from "./fixtures";
 
 const OUT = "docs/screenshots";

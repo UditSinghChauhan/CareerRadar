@@ -190,6 +190,7 @@ the app runs, and only the feature in the last column goes quiet.
 | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | optional | The Adzuna provider is skipped; the others run. |
 | `JSEARCH_API_KEY` | optional | The JSearch provider is skipped; the others run. |
 | `DEMO_CLERK_USER_ID` | optional | `/demo` is off and says so. |
+| `OWNER_CLERK_USER_ID` | optional | Nobody can use the maintenance routes (`/api/admin/*`, a manual sync, editing shared jobs). The scheduled sync still runs. |
 | `ALLOWED_ORIGINS` | optional | The API reflects any origin and skips Clerk's `azp` check. Needed only when the frontend is on another origin ([docs/DEPLOY.md](docs/DEPLOY.md)). |
 | `VITE_CLERK_PROXY_URL` | optional | Clerk is reached directly rather than through `/api/__clerk`. |
 | `PROVIDER_ENABLED` and the other `PROVIDER_*` | optional | The in-process scheduler is on by default and syncs 5 seconds after boot, then every 6 hours. Set `PROVIDER_ENABLED=false` to leave sync to the GitHub Actions cron (the E2E job does). |

@@ -257,6 +257,7 @@ Render → the service → **Environment**. Replace, do not add alongside:
 | `VITE_CLERK_PUBLISHABLE_KEY` | the same `pk_live_…` | **at build time**, baked into the frontend bundle |
 | `VITE_CLERK_PROXY_URL` | unset (see step 2) | at build time |
 | `DEMO_CLERK_USER_ID` | the demo account's `user_…` id, from Clerk → Users (optional) | at run time, by the API |
+| `OWNER_CLERK_USER_ID` | your own `user_…` id, from Clerk → Users (optional; it opens the maintenance routes to you alone) | at run time, by the API |
 
 `DEMO_CLERK_USER_ID` turns on "Explore the demo": visitors are signed in to that
 account with a one-time ticket and every write they make is refused with 403

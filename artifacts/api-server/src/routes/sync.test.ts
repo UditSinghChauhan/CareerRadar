@@ -116,7 +116,9 @@ describe("sync routes — CR-NEW-001 auth gate on work-triggering endpoints", ()
     >);
   }
 
+  /** The owner: every route here is theirs alone (requireOwner.test.ts). */
   function authed() {
+    vi.stubEnv("OWNER_CLERK_USER_ID", "user_123");
     mockGetAuth.mockReturnValue({ userId: "user_123" } as unknown as ReturnType<
       typeof getAuth
     >);

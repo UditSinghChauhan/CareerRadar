@@ -151,19 +151,15 @@ router.get("/ai/jobs/:id/match", requireAuth, async (req, res) => {
       location: job.location,
       jobType: job.jobType,
       eligibleBranches: job.eligibleBranches,
-      minCgpa: job.minCgpa,
     };
 
     const result = await getOrCompute({
       profileId: profile.id,
       profile: {
-        name: profile.name,
         skills: profile.skills ?? [],
         degree: profile.degree,
         branch: profile.branch,
-        college: profile.college,
         graduationYear: profile.graduationYear,
-        cgpa: profile.cgpa,
         resumeUrl: profile.resumeUrl,
       },
       jobId,
@@ -197,7 +193,7 @@ router.get("/ai/jobs/:id/match", requireAuth, async (req, res) => {
 // NO CLERK, DELIBERATELY — same reasoning as POST /api/sync/cron: a CI runner
 // has no browser session cookie. The gate is the shared `x-cron-secret` header,
 // compared in constant time. An operator who wants to run it by hand uses
-// POST /api/admin/score-jobs, which is Clerk-authenticated.
+// POST /api/admin/score-jobs, which is for the owner only.
 //
 // THE RUN IS CLAMPED TO WHAT IS LEFT OF THE DAILY BUDGET, not refused when the
 // budget is low: scoring 12 more jobs is better than scoring none, and the
@@ -254,13 +250,10 @@ export async function runBatchScoringForOwner(options: {
   const [profile] = await db
     .select({
       id: profilesTable.id,
-      name: profilesTable.name,
       skills: profilesTable.skills,
       degree: profilesTable.degree,
       branch: profilesTable.branch,
-      college: profilesTable.college,
       graduationYear: profilesTable.graduationYear,
-      cgpa: profilesTable.cgpa,
       resumeUrl: profilesTable.resumeUrl,
     })
     .from(profilesTable)
@@ -304,13 +297,10 @@ export async function runBatchScoringForOwner(options: {
   return runBatchScoring(
     {
       id: profile.id,
-      name: profile.name,
       skills: profile.skills ?? [],
       degree: profile.degree,
       branch: profile.branch,
-      college: profile.college,
       graduationYear: profile.graduationYear,
-      cgpa: profile.cgpa,
       resumeUrl: profile.resumeUrl,
     },
     { limit, ...(options.dryRun !== undefined && { dryRun: options.dryRun }) },

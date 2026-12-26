@@ -408,3 +408,27 @@ describe("Jobs list — the sorts that used to run in the browser", () => {
     );
   });
 });
+
+describe("closing soon", () => {
+  it("lists and counts only roles a fresher can apply to", async () => {
+    await truncateAll(await getTestDb());
+    const [company] = await db
+      .insert(companiesTable)
+      .values({ name: "Acme", slug: "acme" })
+      .returning();
+    const role = (title: string, isFresherEligible: boolean) => ({
+      companyId: company!.id,
+      title,
+      jobType: "full_time" as const,
+      isFresherEligible,
+      deadline: new Date(Date.now() + 86_400_000),
+    });
+    await db
+      .insert(jobsTable)
+      .values([role("SDE 1", true), role("Engineering Manager", false)]);
+
+    const jobs = await jobsRepository.findClosingSoon(7);
+    expect(jobs.map((j) => j.title)).toEqual(["SDE 1"]);
+    expect(await jobsRepository.countClosingSoon(7)).toBe(1);
+  });
+});
