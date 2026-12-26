@@ -30,6 +30,8 @@ export * from './companyType';
 export * from './dailyProgress';
 export * from './dailyQueue';
 export * from './dailyQueueWeights';
+export * from './dashboardCompanies';
+export * from './dashboardCompaniesCompaniesItem';
 export * from './dashboardSummary';
 export * from './dashboardSummaryByStatus';
 export * from './demoSession';

@@ -215,6 +215,26 @@ paths:
         "401":
           description: Unauthorized
 
+  /dashboard/companies:
+    get:
+      operationId: getDashboardCompanies
+      tags: [dashboard]
+      summary: Companies to watch, with the roles each has open to freshers
+      description: >-
+        The companies whose jobs the user bookmarked, or, before the first
+        bookmark, the ones with the most open roles.
+      security:
+        - clerkAuth: []
+      responses:
+        "200":
+          description: Most open roles first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardCompanies"
+        "401":
+          description: Unauthorized
+
   /dashboard/today:
     get:
       operationId: getDailyQueue
@@ -2040,6 +2060,31 @@ components:
           type: boolean
 
     # ─── Company ────────────────────────────────────────────────────────────────
+
+    DashboardCompanies:
+      type: object
+      required: [bookmarked, companies]
+      properties:
+        bookmarked:
+          description: False when these are the top hirers, not the user's own.
+          type: boolean
+        companies:
+          type: array
+          items:
+            type: object
+            required: [id, name, openRoles]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              logoUrl:
+                type: ["string", "null"]
+              website:
+                type: ["string", "null"]
+              openRoles:
+                description: Active roles a fresher can apply to.
+                type: integer
 
     Company:
       type: object

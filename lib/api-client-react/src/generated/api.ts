@@ -32,6 +32,7 @@ import type {
   CompanyInput,
   CompanyListResponse,
   DailyQueue,
+  DashboardCompanies,
   DashboardSummary,
   DemoSession,
   DemoStatus,
@@ -764,6 +765,84 @@ export function useGetDashboardSummary<TData = Awaited<ReturnType<typeof getDash
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetDashboardSummaryQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetDashboardCompaniesUrl = () => {
+
+
+
+
+  return `/api/dashboard/companies`
+}
+
+/**
+ * The companies whose jobs the user bookmarked, or, before the first bookmark, the ones with the most open roles.
+ * @summary Companies to watch, with the roles each has open to freshers
+ */
+export const getDashboardCompanies = async ( options?: RequestInit): Promise<DashboardCompanies> => {
+
+  return customFetch<DashboardCompanies>(getGetDashboardCompaniesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDashboardCompaniesQueryKey = () => {
+    return [
+    `/api/dashboard/companies`
+    ] as const;
+    }
+
+
+export const getGetDashboardCompaniesQueryOptions = <TData = Awaited<ReturnType<typeof getDashboardCompanies>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDashboardCompanies>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDashboardCompaniesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDashboardCompanies>>> = ({ signal }) => getDashboardCompanies({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDashboardCompanies>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDashboardCompaniesQueryResult = NonNullable<Awaited<ReturnType<typeof getDashboardCompanies>>>
+export type GetDashboardCompaniesQueryError = ErrorType<void>
+
+
+/**
+ * @summary Companies to watch, with the roles each has open to freshers
+ */
+
+export function useGetDashboardCompanies<TData = Awaited<ReturnType<typeof getDashboardCompanies>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDashboardCompanies>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDashboardCompaniesQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -1,5 +1,5 @@
-import { useListBookmarks, useListJobs } from "@workspace/api-client-react";
-import type { Company } from "@workspace/api-client-react";
+import { useGetDashboardCompanies } from "@workspace/api-client-react";
+import type { DashboardCompaniesCompaniesItem } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ExternalLink } from "lucide-react";
@@ -7,26 +7,28 @@ import { CompanyMark } from "@/components/company-mark";
 
 function CompanyCard({
   company,
-  jobCount,
 }: {
-  company: Company;
-  jobCount: number;
+  company: DashboardCompaniesCompaniesItem;
 }) {
+  const { name, logoUrl, website, openRoles } = company;
   return (
     <div className="group flex items-center gap-3 p-3 rounded-lg border border-border hover:bg-secondary/40 transition-colors">
-      <CompanyMark name={company.name} logoUrl={company.logoUrl} size="lg" />
+      <CompanyMark name={name} logoUrl={logoUrl} size="lg" />
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium leading-tight">{company.name}</p>
+        <p className="text-sm font-medium leading-tight">{name}</p>
         <p className="text-xs text-muted-foreground">
-          {jobCount} open role{jobCount !== 1 ? "s" : ""}
+          {openRoles === 0
+            ? "No fresher roles open now"
+            : `${openRoles} open fresher role${openRoles === 1 ? "" : "s"}`}
         </p>
       </div>
-      {company.website && (
+      {website && (
         <a
-          href={company.website}
+          href={website}
           target="_blank"
           rel="noopener noreferrer"
-          className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
+          aria-label={`${name} website`}
+          className="text-muted-foreground transition-opacity hover:text-foreground md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
         >
           <ExternalLink className="h-3.5 w-3.5" />
         </a>
@@ -35,78 +37,29 @@ function CompanyCard({
   );
 }
 
+const GRID = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2";
+
 export function DreamCompanies() {
-  const { data: bookmarks, isLoading: bookmarksLoading } = useListBookmarks();
-  const { data: allJobs, isLoading: jobsLoading } = useListJobs({
-    status: "active",
-    limit: 100,
-  });
-
-  const isLoading = bookmarksLoading || jobsLoading;
-
-  // Build company→jobCount map from bookmarked jobs
-  const bookmarkedCompanyMap = new Map<
-    string,
-    { company: Company; count: number }
-  >();
-  (bookmarks ?? []).forEach((bookmark) => {
-    const company = bookmark.job?.company;
-    if (!company) return;
-    const existing = bookmarkedCompanyMap.get(company.id);
-    if (existing) {
-      existing.count += 1;
-    } else {
-      // Count total active jobs for this company
-      const activeCount =
-        allJobs?.data.filter((j) => j.companyId === company.id).length ?? 1;
-      bookmarkedCompanyMap.set(company.id, { company, count: activeCount });
-    }
-  });
-
-  const companies = Array.from(bookmarkedCompanyMap.values());
-
-  // Fallback: if no bookmarks, derive top companies from active jobs
-  const fallbackCompanies: { company: Company; jobCount: number }[] = [];
-  if (companies.length === 0 && allJobs?.data) {
-    const companyJobCount = new Map<
-      string,
-      { company: Company; count: number }
-    >();
-    allJobs.data.forEach((job) => {
-      if (!job.company) return;
-      const existing = companyJobCount.get(job.company.id);
-      if (existing) existing.count += 1;
-      else
-        companyJobCount.set(job.company.id, { company: job.company, count: 1 });
-    });
-    fallbackCompanies.push(
-      ...Array.from(companyJobCount.values())
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 6)
-        .map(({ company, count }) => ({ company, jobCount: count })),
-    );
-  }
-
-  const hasBookmarks = companies.length > 0;
-  const displayItems = hasBookmarks
-    ? companies.map(({ company, count }) => ({ company, jobCount: count }))
-    : fallbackCompanies;
+  const { data, isLoading, isError } = useGetDashboardCompanies();
+  const companies = data?.companies ?? [];
+  // Until the answer is in, the card does not claim a list is the student's.
+  const own = data?.bookmarked === true;
 
   return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-sm font-semibold">
-          {hasBookmarks ? "Dream companies" : "Top Companies Hiring"}
+          {own ? "Dream companies" : "Top companies hiring"}
         </CardTitle>
         <p className="text-xs text-muted-foreground">
-          {hasBookmarks
-            ? "Companies with your bookmarked jobs"
-            : "Bookmark jobs to track your dream companies"}
+          {own
+            ? "Companies whose jobs you bookmarked. Today’s ten ranks them higher."
+            : "Bookmark a job and its company is tracked here instead."}
         </p>
       </CardHeader>
       <CardContent className="pb-4">
         {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          <div className={GRID}>
             {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
@@ -120,20 +73,18 @@ export function DreamCompanies() {
               </div>
             ))}
           </div>
-        ) : displayItems.length === 0 ? (
+        ) : companies.length === 0 ? (
           <div className="h-24 flex items-center justify-center rounded-lg border border-dashed border-border">
             <p className="text-sm text-muted-foreground">
-              No companies to show yet.
+              {isError
+                ? "Could not load companies. Refresh to try again."
+                : "No companies to show yet."}
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {displayItems.map(({ company, jobCount }) => (
-              <CompanyCard
-                key={company.id}
-                company={company}
-                jobCount={jobCount}
-              />
+          <div className={GRID}>
+            {companies.map((company) => (
+              <CompanyCard key={company.id} company={company} />
             ))}
           </div>
         )}

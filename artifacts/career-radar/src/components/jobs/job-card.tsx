@@ -169,7 +169,28 @@ const sourcePlatformLabels: Record<string, string> = {
   unstop: "Unstop",
   wellfound: "Wellfound",
   smartrecruiters: "SmartRecruiters",
+  workday: "Workday",
+  adzuna: "Adzuna",
+  arbeitnow: "Arbeitnow",
+  jobicy: "Jobicy",
+  jsearch: "JSearch",
+  remoteok: "Remote OK",
+  remotive: "Remotive",
+  manual: "Capture",
 };
+
+/**
+ * Hiring systems a company runs itself, so the posting is the company's own.
+ * An aggregator's copy or a pasted posting has a link too, but nobody has
+ * checked where it came from.
+ */
+const EMPLOYER_BOARDS = new Set([
+  "greenhouse",
+  "lever",
+  "ashby",
+  "smartrecruiters",
+  "workday",
+]);
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -193,8 +214,8 @@ function JobCardImpl({
   const compensation = formatCompensation(job);
   const deadline = parseDeadline(job.deadline);
   const jobIsNewToday = isNewToday(job.createdAt);
-  const isVerified = Boolean(job.sourceUrl);
   const platform = job.sourcePlatform ?? null;
+  const isEmployersBoard = platform !== null && EMPLOYER_BOARDS.has(platform);
   const platformLabel = platform
     ? (sourcePlatformLabels[platform] ?? platform)
     : null;
@@ -239,13 +260,17 @@ function JobCardImpl({
             <span className="text-sm font-medium text-muted-foreground truncate">
               {company?.name ?? "—"}
             </span>
-            {isVerified && (
+            {isEmployersBoard && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <BadgeCheck className="h-3.5 w-3.5 text-primary flex-shrink-0" />
+                  <BadgeCheck
+                    role="img"
+                    aria-label="From the company’s own careers board"
+                    className="h-3.5 w-3.5 text-primary flex-shrink-0"
+                  />
                 </TooltipTrigger>
                 <TooltipContent side="top" className="text-xs">
-                  Verified official source
+                  From the company’s own careers board
                 </TooltipContent>
               </Tooltip>
             )}

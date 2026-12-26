@@ -738,6 +738,23 @@ export interface JobCaptureResult {
   duplicate: boolean;
 }
 
+export type DashboardCompaniesCompaniesItem = {
+  id: string;
+  name: string;
+  /** @nullable */
+  logoUrl?: string | null;
+  /** @nullable */
+  website?: string | null;
+  /** Active roles a fresher can apply to. */
+  openRoles: number;
+};
+
+export interface DashboardCompanies {
+  /** False when these are the top hirers, not the user's own. */
+  bookmarked: boolean;
+  companies: DashboardCompaniesCompaniesItem[];
+}
+
 export type CompanyInputSize = typeof CompanyInputSize[keyof typeof CompanyInputSize];
 
 

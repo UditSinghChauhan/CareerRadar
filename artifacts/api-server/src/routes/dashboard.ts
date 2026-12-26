@@ -7,8 +7,9 @@ import {
 } from "../middlewares/requireAuth";
 import { applicationsRepository } from "../repositories/applications.repository";
 import { bookmarksRepository } from "../repositories/bookmarks.repository";
+import { companiesRepository } from "../repositories/companies.repository";
 import { jobsRepository } from "../repositories/jobs.repository";
-import { dailyQueue } from "../queue/daily-queue.repository";
+import { dailyQueue, dreamCompanyIds } from "../queue/daily-queue.repository";
 import { dailyProgress, DEFAULT_DAILY_TARGET } from "../queue/daily-target";
 import { dailyQueueDay, PRIORITY_WEIGHTS } from "../queue/priority";
 
@@ -80,6 +81,24 @@ router.get("/dashboard/summary", requireAuth, async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "Failed to get dashboard summary");
     res.status(500).json({ error: "Failed to get dashboard summary" });
+  }
+});
+
+const MAX_COMPANIES = 12;
+const TOP_HIRERS = 6;
+
+router.get("/dashboard/companies", requireAuth, async (req, res) => {
+  const { clerkUserId } = req as AuthenticatedRequest;
+  try {
+    const mine = await dreamCompanyIds(clerkUserId);
+    const bookmarked = mine.length > 0;
+    const companies = bookmarked
+      ? await companiesRepository.withOpenRoles(MAX_COMPANIES, mine)
+      : await companiesRepository.withOpenRoles(TOP_HIRERS);
+    res.json({ bookmarked, companies });
+  } catch (err) {
+    req.log.error({ err }, "Failed to load dashboard companies");
+    res.status(500).json({ error: "Failed to load dashboard companies" });
   }
 });
 
