@@ -34,7 +34,7 @@ interface VirtualJobGridProps<T> {
   /**
    * How many cards go into one virtual row. It does not have to equal the
    * grid's column count at the current width: the inner grid is still
-   * `grid-cols-1 md:grid-cols-2`, so on a phone a virtual row simply stacks
+   * `grid-cols-1 xl:grid-cols-2`, so on a phone a virtual row simply stacks
    * its two cards, and because the row's height is measured rather than
    * assumed the offsets stay right either way.
    */
@@ -87,7 +87,7 @@ export function VirtualJobGrid<T>({
                 transform: `translateY(${row.start}px)`,
               }}
             >
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-4 pb-4">
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 pb-4">
                 {rowItems.map((item) => (
                   <div key={getKey(item)}>{children(item)}</div>
                 ))}

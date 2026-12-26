@@ -783,7 +783,7 @@ export function JobsPage() {
 
           {/* Jobs grid */}
           {jobsLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
               {Array.from({ length: 6 }).map((_, i) => (
                 <JobCardSkeleton key={i} />
               ))}
@@ -833,7 +833,7 @@ export function JobsPage() {
               {(job) => renderCard(job)}
             </VirtualJobGrid>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
               {pagedJobs.map((job) => renderCard(job))}
             </div>
           )}
