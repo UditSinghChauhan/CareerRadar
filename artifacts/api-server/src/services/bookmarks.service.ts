@@ -7,7 +7,7 @@ export const bookmarksService = {
   },
 
   async add(clerkId: string, jobId: string) {
-    const job = await jobsRepository.findById(jobId);
+    const job = await jobsRepository.findVisible(jobId, clerkId);
     if (!job) throw new Error(`Job "${jobId}" not found`);
 
     const existing = await bookmarksRepository.findByJobId(clerkId, jobId);

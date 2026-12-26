@@ -80,7 +80,7 @@ export const applicationsService = {
       outreachNotes?: string;
     },
   ) {
-    const job = await jobsRepository.findById(data.jobId);
+    const job = await jobsRepository.findVisible(data.jobId, clerkId);
     if (!job) throw new Error(`Job "${data.jobId}" not found`);
 
     const existing = await applicationsRepository.findByJobId(

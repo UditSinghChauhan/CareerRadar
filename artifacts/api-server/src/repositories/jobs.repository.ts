@@ -30,6 +30,7 @@ import { FEATURED_METROS } from "../relevance/location";
 import type { RelevanceTrack } from "../relevance/classifier";
 import { studentScore } from "../relevance/student-score";
 import { companyColumns, jobColumnsFor } from "./columns";
+import { visibleTo } from "./visible-jobs";
 import { prefixTsQuery, useFullTextSearch } from "../lib/search-query";
 
 export type JobWithCompany = Job & { company: Company };
@@ -115,6 +116,8 @@ export interface JobFilters {
    * always gets.
    */
   excludeAppliedForClerkId?: string | null;
+  /** Who is looking. Absent (or null) = the shared jobs only. */
+  viewerClerkId?: string | null;
   /**
    * Company ids whose NAME matched the search text, resolved by `findAll` in a
    * separate round trip. See the search branch of `buildConditions` for why
@@ -289,7 +292,7 @@ function searchCondition(filters: JobFilters) {
 }
 
 function buildConditions(filters: JobFilters) {
-  const conditions = [];
+  const conditions = [visibleTo(filters.viewerClerkId)];
 
   if (filters.search) {
     const condition = searchCondition(filters);
@@ -496,6 +499,7 @@ export const jobsRepository = {
     );
   },
 
+  /** By id alone, whoever captured it: for a row this code just wrote. */
   async findById(
     id: string,
     graduationYear: number | null = null,
@@ -506,13 +510,29 @@ export const jobsRepository = {
     return (row as JobWithCompany) ?? null;
   },
 
-  async findClosingSoon(days: number): Promise<JobWithCompany[]> {
+  /** As `findById`, for a job a student asked for by its id. */
+  async findVisible(
+    id: string,
+    clerkId: string | null,
+    graduationYear: number | null = null,
+  ): Promise<JobWithCompany | null> {
+    const [row] = await buildJobSelect(graduationYear).where(
+      and(eq(jobsTable.id, id), visibleTo(clerkId)),
+    );
+    return (row as JobWithCompany) ?? null;
+  },
+
+  async findClosingSoon(
+    days: number,
+    clerkId: string | null,
+  ): Promise<JobWithCompany[]> {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() + days);
 
     const rows = await buildJobSelect()
       .where(
         and(
+          visibleTo(clerkId),
           eq(jobsTable.status, "active"),
           eq(jobsTable.isFresherEligible, true),
           lte(jobsTable.deadline, cutoff),
@@ -524,15 +544,18 @@ export const jobsRepository = {
     return rows as JobWithCompany[];
   },
 
-  async countActive(): Promise<number> {
+  async countActive(clerkId: string | null): Promise<number> {
     const [{ value }] = await db
       .select({ value: count() })
       .from(jobsTable)
-      .where(eq(jobsTable.status, "active"));
+      .where(and(eq(jobsTable.status, "active"), visibleTo(clerkId)));
     return Number(value);
   },
 
-  async countClosingSoon(days: number): Promise<number> {
+  async countClosingSoon(
+    days: number,
+    clerkId: string | null,
+  ): Promise<number> {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() + days);
     const [{ value }] = await db
@@ -540,6 +563,7 @@ export const jobsRepository = {
       .from(jobsTable)
       .where(
         and(
+          visibleTo(clerkId),
           eq(jobsTable.status, "active"),
           eq(jobsTable.isFresherEligible, true),
           lte(jobsTable.deadline, cutoff),

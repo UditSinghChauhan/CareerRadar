@@ -13,7 +13,8 @@
  */
 
 import { Router, type IRouter, type Request, type Response } from "express";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { visibleTo } from "../repositories/visible-jobs";
 import { db, jobsTable, providerSyncLogsTable } from "@workspace/db";
 
 /** The wire shape of `PublicStats` in openapi.yaml; the date travels as ISO text. */
@@ -39,7 +40,7 @@ export async function readPublicStats(): Promise<PublicStatsBody> {
       freshers: sql<number>`count(*) filter (where ${jobsTable.isFresherEligible})::int`,
     })
     .from(jobsTable)
-    .where(eq(jobsTable.status, "active"));
+    .where(and(eq(jobsTable.status, "active"), visibleTo(null)));
   const [sync] = await db
     .select({
       at: sql<Date | string | null>`max(${providerSyncLogsTable.startedAt})`,

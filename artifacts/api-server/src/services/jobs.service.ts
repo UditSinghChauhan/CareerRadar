@@ -134,6 +134,7 @@ export const jobsService = {
       branches: parseList(rawQuery.branches),
       skills: parseList(rawQuery.skills),
       sourcePlatform: (rawQuery.sourcePlatform as string) || undefined,
+      viewerClerkId: options.clerkId ?? null,
       // Like dismissals, only meaningful for a signed-in caller: an anonymous
       // one has no applications, so there is nothing to hide.
       excludeAppliedForClerkId:
@@ -149,13 +150,18 @@ export const jobsService = {
     );
   },
 
-  async get(id: string, options: { clerkId?: string | null } = {}) {
+  /** A job this viewer may see; null for somebody else's capture. */
+  async get(id: string, options: { clerkId: string | null }) {
     const student = options.clerkId ? await findStudent(options.clerkId) : null;
-    return jobsRepository.findById(id, student?.graduationYear ?? null);
+    return jobsRepository.findVisible(
+      id,
+      options.clerkId,
+      student?.graduationYear ?? null,
+    );
   },
 
-  async getClosingSoon(days: number) {
-    return jobsRepository.findClosingSoon(days);
+  async getClosingSoon(days: number, clerkId: string | null) {
+    return jobsRepository.findClosingSoon(days, clerkId);
   },
 
   async create(data: {
@@ -187,6 +193,8 @@ export const jobsService = {
     requirements?: string;
     benefits?: string[];
     selectionProcess?: string;
+    /** Set by Capture alone: the one student who sees this job. */
+    capturedBy?: string;
   }) {
     const company = await companiesRepository.findById(data.companyId);
     if (!company) {

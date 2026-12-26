@@ -22,6 +22,11 @@ import { captureService } from "../capture/capture.service";
 
 const router = Router();
 
+/** Empty, or something a browser opens as a page: never `javascript:`. */
+function isWebLink(link: string | null | undefined): boolean {
+  return !link?.trim() || /^https?:\/\//i.test(link.trim());
+}
+
 // Public, as it has always been. The Clerk session is read OPTIONALLY so a
 // signed-in caller gets their dismissed rows hidden (Phase 3.2) and scores for
 // their own batch; an anonymous one gets every row and the shared score.
@@ -58,7 +63,7 @@ router.post("/jobs/:id/dismiss", requireAuth, async (req, res) => {
   }
 
   try {
-    const job = await jobsService.get(jobId);
+    const job = await jobsService.get(jobId, { clerkId: clerkUserId });
     if (!job) {
       res.status(404).json({ error: "Job not found" });
       return;
@@ -145,6 +150,7 @@ router.post("/jobs/capture", requireAuth, async (req, res) => {
 });
 
 router.post("/jobs/capture/confirm", requireAuth, async (req, res) => {
+  const { clerkUserId } = req as AuthenticatedRequest;
   const parsed = ConfirmCapturedJobBody.safeParse(req.body);
   if (!parsed.success) {
     res
@@ -153,9 +159,14 @@ router.post("/jobs/capture/confirm", requireAuth, async (req, res) => {
     return;
   }
 
+  if (![parsed.data.applyUrl, parsed.data.sourceUrl].every(isWebLink)) {
+    res.status(400).json({ error: "Links must start with http or https" });
+    return;
+  }
+
   try {
     const { deadline, ...rest } = parsed.data;
-    const result = await captureService.confirm({
+    const result = await captureService.confirm(clerkUserId, {
       ...rest,
       // The generated schema coerces the body's date; the service takes ISO.
       deadline: deadline ? deadline.toISOString() : null,
@@ -173,7 +184,10 @@ router.get("/jobs/deadlines/soon", async (req, res) => {
   const days = parsed.success ? (parsed.data.days ?? 7) : 7;
 
   try {
-    const jobs = await jobsService.getClosingSoon(days);
+    const jobs = await jobsService.getClosingSoon(
+      days,
+      getAuth(req)?.userId ?? null,
+    );
     res.json(jobs);
   } catch (err) {
     req.log.error({ err }, "Failed to get closing soon jobs");

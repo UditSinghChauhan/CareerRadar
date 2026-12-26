@@ -59,8 +59,8 @@ export function PrivacyPage() {
             </li>
             <li>
               What you do here: applications with their notes, contacts and
-              dates, bookmarks, jobs you dismissed, reminders, and your
-              settings.
+              dates, bookmarks, jobs you captured or dismissed, reminders, and
+              your settings.
             </li>
             <li>
               Your browser keeps you signed in and remembers light or dark mode.
@@ -75,12 +75,9 @@ export function PrivacyPage() {
             database.
           </p>
           <p>
-            <strong className="font-medium text-foreground">
-              Capture is the exception.
-            </strong>{" "}
-            A job you save with Capture joins the list everyone sees, with the
-            description you pasted. Leave out anything private, such as a
-            recruiter’s phone number. Your name is not shown on it.
+            A job you add with Capture is yours alone too, with the description
+            you pasted. Only the company’s name joins the list others can
+            search.
           </p>
         </Section>
 
@@ -109,9 +106,10 @@ export function PrivacyPage() {
               Settings
             </Link>{" "}
             you can download everything stored about you, or delete your
-            account. Deleting removes your records and your sign-in at once.
-            Jobs you added with Capture stay in the shared list, and copies in
-            the database’s backups go when those expire.
+            account. Deleting removes your records, the jobs you captured and
+            your sign-in at once. Copies in the database’s backups go when those
+            expire. Jobs captured before this change have no owner on record, so
+            they stay in the shared list.
           </p>
           <p>
             A question, or something here that looks wrong?{" "}

@@ -12,6 +12,7 @@ import {
   savedSearchesTable,
   settingsTable,
 } from "@workspace/db";
+import { jobColumns } from "../repositories/columns";
 
 /** Enough of a job to recognise it after the posting itself is gone. */
 const job = {
@@ -37,6 +38,7 @@ export async function exportAccount(clerkId: string) {
     aiMatches,
     savedSearches,
     notifications,
+    capturedJobs,
   ] = await Promise.all([
     db.select().from(profilesTable).where(eq(profilesTable.clerkId, clerkId)),
     db.select().from(settingsTable).where(eq(settingsTable.clerkId, clerkId)),
@@ -78,6 +80,12 @@ export async function exportAccount(clerkId: string) {
       .from(notificationsTable)
       .where(eq(notificationsTable.clerkId, clerkId))
       .orderBy(asc(notificationsTable.createdAt)),
+    db
+      .select({ ...jobColumns, company: companiesTable.name })
+      .from(jobsTable)
+      .innerJoin(companiesTable, eq(jobsTable.companyId, companiesTable.id))
+      .where(eq(jobsTable.capturedBy, clerkId))
+      .orderBy(asc(jobsTable.createdAt)),
   ]);
 
   return {
@@ -90,6 +98,7 @@ export async function exportAccount(clerkId: string) {
     aiMatches,
     savedSearches,
     notifications,
+    capturedJobs,
   };
 }
 
@@ -109,6 +118,8 @@ const TABLES_BY_CLERK_ID = [
 /** All or nothing: a failure part way leaves the account as it was. */
 export async function deleteAccountRows(clerkId: string): Promise<void> {
   await db.transaction(async (tx) => {
+    // First: a captured job takes the rows that point at it along.
+    await tx.delete(jobsTable).where(eq(jobsTable.capturedBy, clerkId));
     for (const table of TABLES_BY_CLERK_ID) {
       await tx.delete(table).where(eq(table.clerkId, clerkId));
     }

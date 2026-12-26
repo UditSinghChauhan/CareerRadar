@@ -6,6 +6,7 @@ import {
   type InsertCompany,
   type Company,
 } from "@workspace/db";
+import { visibleTo } from "./visible-jobs";
 import { type PaginationParams, buildPaginatedResult } from "../lib/pagination";
 
 export interface CompanyFilters {
@@ -61,7 +62,7 @@ export const companiesRepository = {
    * How many roles each company has open to freshers, most first: for the
    * companies given, including any with none left, or the top hirers.
    */
-  async withOpenRoles(limit: number, ids?: string[]) {
+  async withOpenRoles(clerkId: string, limit: number, ids?: string[]) {
     const openRoles = count(jobsTable.id);
     return db
       .select({
@@ -76,6 +77,7 @@ export const companiesRepository = {
         jobsTable,
         and(
           eq(jobsTable.companyId, companiesTable.id),
+          visibleTo(clerkId),
           eq(jobsTable.status, "active"),
           eq(jobsTable.isFresherEligible, true),
         ),

@@ -54,6 +54,7 @@ import {
 } from "@workspace/db";
 import { studentScore } from "../relevance/student-score";
 import { companyColumns, jobColumnsFor } from "../repositories/columns";
+import { visibleTo } from "../repositories/visible-jobs";
 import {
   explainPriority,
   normalizedTitleSql,
@@ -184,6 +185,7 @@ export function rankedQuery(options: DailyQueueOptions, dreamIds: string[]) {
     .from(jobsTable)
     .where(
       and(
+        visibleTo(options.clerkId),
         eq(jobsTable.status, "active"),
         eq(jobsTable.isFresherEligible, true),
         // Already applied to (or saved) — the queue assigns work, and this is
