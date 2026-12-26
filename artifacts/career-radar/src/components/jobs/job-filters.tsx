@@ -11,7 +11,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Company } from "@workspace/api-client-react";
+import { CompanyFilter } from "@/components/jobs/company-filter";
+import { FILTERABLE_SOURCES, SOURCE_LABELS } from "@/lib/sources";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -94,7 +95,10 @@ export const LOCATION_BUCKETS: Array<{ key: string; label: string }> = [
   { key: "unknown", label: "Unknown location" },
 ];
 
-/** Where the user is, the big SDE hubs, and location-agnostic remote (UPGRADE.md §2.0). */
+/**
+ * Before the student has said where they would work: the big SDE hubs, and
+ * remote (UPGRADE.md §2.0).
+ */
 export const DEFAULT_LOCATIONS = [
   "NCR",
   "Bengaluru",
@@ -103,6 +107,24 @@ export const DEFAULT_LOCATIONS = [
   "remote",
   "india_unspecified",
 ];
+
+/**
+ * The buckets a student's own answer opens (Settings, "Where would you
+ * work?"). An India posting that names no city could be in any of them, so it
+ * always stays.
+ */
+export function locationsFor(preferred: readonly string[] | undefined) {
+  if (!preferred || preferred.length === 0) return DEFAULT_LOCATIONS;
+  const keys = LOCATION_BUCKETS.map(({ key }) => key);
+  if (preferred.includes("anywhere")) {
+    return keys.filter((key) => key !== "unknown");
+  }
+  // A city without a bucket of its own, such as Ahmedabad, is Other India.
+  const wanted = new Set(
+    preferred.map((place) => (keys.includes(place) ? place : "other_india")),
+  );
+  return keys.filter((key) => wanted.has(key) || key === "india_unspecified");
+}
 
 export const DEFAULT_FILTERS: JobFiltersState = {
   jobType: "all",
@@ -201,14 +223,12 @@ const WORK_MODES: Array<{
   { value: "onsite", label: "On-site" },
 ];
 
-const SOURCE_PLATFORMS = [
-  { value: "greenhouse", label: "Greenhouse" },
-  { value: "lever", label: "Lever" },
-];
-
 // ─── Active filter count ──────────────────────────────────────────────────────
 
-export function countActiveFilters(filters: JobFiltersState): number {
+export function countActiveFilters(
+  filters: JobFiltersState,
+  defaults: JobFiltersState = DEFAULT_FILTERS,
+): number {
   let n = 0;
   if (filters.jobType !== "all") n++;
   if (filters.workModes.length > 0) n++;
@@ -220,7 +240,7 @@ export function countActiveFilters(filters: JobFiltersState): number {
   if (filters.deadlineBefore) n++;
   // Location counts only once it differs from the default set — same reason
   // as hideApplied below: an untouched page must not show a badge.
-  if (!sameSet(filters.locations, DEFAULT_LOCATIONS)) n++;
+  if (!sameSet(filters.locations, defaults.locations)) n++;
   if (filters.indiaOnly) n++;
   if (filters.tracks.length > 0) n++;
   if (filters.minScore > 0) n++;
@@ -257,10 +277,11 @@ function FilterSection({
 interface JobFiltersProps {
   filters: JobFiltersState;
   onChange: (next: JobFiltersState) => void;
-  companies: Company[];
+  /** What "Clear all" and "Reset to my cities" go back to. */
+  defaults: JobFiltersState;
 }
 
-export function JobFilters({ filters, onChange, companies }: JobFiltersProps) {
+export function JobFilters({ filters, onChange, defaults }: JobFiltersProps) {
   const set = <K extends keyof JobFiltersState>(
     key: K,
     value: JobFiltersState[K],
@@ -277,7 +298,7 @@ export function JobFilters({ filters, onChange, companies }: JobFiltersProps) {
     set(key, next as JobFiltersState[typeof key]);
   };
 
-  const activeCount = countActiveFilters(filters);
+  const activeCount = countActiveFilters(filters, defaults);
 
   return (
     <div className="flex flex-col gap-5">
@@ -297,7 +318,7 @@ export function JobFilters({ filters, onChange, companies }: JobFiltersProps) {
             variant="ghost"
             size="sm"
             className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
-            onClick={() => onChange(DEFAULT_FILTERS)}
+            onClick={() => onChange(defaults)}
           >
             <X className="h-3 w-3 mr-1" />
             Clear all
@@ -325,26 +346,12 @@ export function JobFilters({ filters, onChange, companies }: JobFiltersProps) {
       </FilterSection>
 
       {/* Company */}
-      {companies.length > 0 && (
-        <FilterSection title="Company">
-          <Select
-            value={filters.companyId || "all"}
-            onValueChange={(v) => set("companyId", v === "all" ? "" : v)}
-          >
-            <SelectTrigger className="h-8 text-xs" aria-label="Company">
-              <SelectValue placeholder="All companies" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All companies</SelectItem>
-              {companies.map((c) => (
-                <SelectItem key={c.id} value={c.id} className="text-xs">
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </FilterSection>
-      )}
+      <FilterSection title="Company">
+        <CompanyFilter
+          companyId={filters.companyId}
+          onChange={(id) => set("companyId", id)}
+        />
+      </FilterSection>
 
       {/* Job type lives in the chips above the results (All, Internship,
           Full time); a second control for it here only took space. */}
@@ -431,7 +438,7 @@ export function JobFilters({ filters, onChange, companies }: JobFiltersProps) {
         {isShowingEverything(filters) ? (
           <button
             type="button"
-            onClick={() => onChange(DEFAULT_FILTERS)}
+            onClick={() => onChange(defaults)}
             className="text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
           >
             Back to my feed
@@ -486,11 +493,11 @@ export function JobFilters({ filters, onChange, companies }: JobFiltersProps) {
           <span className="text-muted-foreground/40 text-xs">·</span>
           <button
             type="button"
-            onClick={() => set("locations", DEFAULT_LOCATIONS)}
-            disabled={sameSet(filters.locations, DEFAULT_LOCATIONS)}
+            onClick={() => set("locations", defaults.locations)}
+            disabled={sameSet(filters.locations, defaults.locations)}
             className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-50 disabled:cursor-default underline-offset-2 hover:underline"
           >
-            Reset to my defaults
+            Reset to my cities
           </button>
         </div>
         <div className="flex items-center gap-2">
@@ -645,9 +652,9 @@ export function JobFilters({ filters, onChange, companies }: JobFiltersProps) {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All sources</SelectItem>
-            {SOURCE_PLATFORMS.map(({ value, label }) => (
+            {FILTERABLE_SOURCES.map((value) => (
               <SelectItem key={value} value={value} className="text-xs">
-                {label}
+                {SOURCE_LABELS[value]}
               </SelectItem>
             ))}
           </SelectContent>
