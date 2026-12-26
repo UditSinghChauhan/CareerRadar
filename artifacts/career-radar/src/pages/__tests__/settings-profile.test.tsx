@@ -6,6 +6,10 @@ import {
   getGetProfileQueryKey,
   getGetSettingsQueryKey,
 } from "@workspace/api-client-react";
+
+// Clerk's hooks need a provider; the page only signs out with them.
+vi.mock("@clerk/react", () => ({ useClerk: () => ({ signOut: vi.fn() }) }));
+
 import { ProfilePage } from "../profile";
 import { SettingsPage } from "../settings";
 
