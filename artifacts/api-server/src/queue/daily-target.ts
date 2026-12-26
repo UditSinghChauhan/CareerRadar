@@ -21,6 +21,7 @@
 
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { applicationsTable, db, settingsTable } from "@workspace/db";
+import { DEFAULT_TIME_ZONE, isTimeZone } from "../lib/time-zone";
 
 /** §3.3: "Target configurable in settings, default 10." */
 export const DEFAULT_DAILY_TARGET = 10;
@@ -111,7 +112,12 @@ export async function dailyProgress(clerkId: string): Promise<DailyProgress> {
     .from(settingsTable)
     .where(eq(settingsTable.clerkId, clerkId));
 
-  const timezone = settings?.timezone ?? "Asia/Kolkata";
+  // A name Postgres does not know fails every query below, and with them the
+  // whole dashboard, so one saved before PUT /settings checked it is ignored.
+  const timezone =
+    settings && isTimeZone(settings.timezone)
+      ? settings.timezone
+      : DEFAULT_TIME_ZONE;
   const target = settings?.target ?? DEFAULT_DAILY_TARGET;
 
   const [today, dates] = await Promise.all([

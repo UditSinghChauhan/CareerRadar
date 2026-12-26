@@ -117,7 +117,7 @@ export const UpdateProfileBody = zod.object({
   "degree": zod.string().optional(),
   "branch": zod.string().optional(),
   "graduationYear": zod.number().nullish().describe('Null clears it.'),
-  "cgpa": zod.number().optional(),
+  "cgpa": zod.number().nullish().describe('Null clears it.'),
   "skills": zod.array(zod.string()).optional(),
   "resumeUrl": zod.string().optional(),
   "linkedinUrl": zod.string().optional(),
