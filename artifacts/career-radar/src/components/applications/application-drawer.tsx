@@ -60,6 +60,8 @@ interface ApplicationDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (id: string, patch: ApplicationUpdateInput) => Promise<void>;
+  /** Asks to delete it; the page confirms first. */
+  onDelete: (id: string) => void;
   isSaving: boolean;
 }
 
@@ -106,6 +108,7 @@ export function ApplicationDrawer({
   open,
   onOpenChange,
   onSave,
+  onDelete,
   isSaving,
 }: ApplicationDrawerProps) {
   const [draft, setDraft] = useState<DraftState | null>(null);
@@ -396,6 +399,15 @@ export function ApplicationDrawer({
             disabled={isSaving}
           >
             Cancel
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ml-auto text-destructive hover:text-destructive"
+            onClick={() => onDelete(application.id)}
+            disabled={isSaving}
+          >
+            Delete
           </Button>
         </div>
       </SheetContent>

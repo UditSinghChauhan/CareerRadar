@@ -2,13 +2,23 @@ import { useListJobs, useGetProfile } from "@workspace/api-client-react";
 import type { Job, ListJobsParams } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useApply } from "@/lib/apply";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MapPin, Clock, ExternalLink } from "lucide-react";
 import { formatDistanceToNow, parseISO } from "date-fns";
 import { CompanyMark } from "@/components/company-mark";
 import { deadlineInfo, URGENCY_TEXT } from "@/lib/deadline";
 
-function JobCard({ job }: { job: Job }) {
+function JobCard({
+  job,
+  onApply,
+  isPending,
+}: {
+  job: Job;
+  onApply: (jobId: string, applyUrl: string) => void;
+  isPending: boolean;
+}) {
   const company = job.company;
   const deadline = job.deadline ? deadlineInfo(job.deadline) : null;
 
@@ -79,15 +89,17 @@ function JobCard({ job }: { job: Job }) {
           <span className="text-xs text-muted-foreground">No deadline</span>
         )}
         {job.applyUrl && (
-          <a
-            href={job.applyUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs text-primary flex items-center gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label={`Apply to ${job.title} (opens the posting)`}
+            className="h-7 gap-1 px-2.5 text-xs"
+            disabled={isPending}
+            onClick={() => onApply(job.id, job.applyUrl as string)}
           >
             Apply
             <ExternalLink className="h-3 w-3" />
-          </a>
+          </Button>
         )}
       </div>
     </div>
@@ -148,6 +160,7 @@ export function recommendedJobsParams(
   return {
     status: "active",
     isFresherEligible: true,
+    hideApplied: true,
     sort: "relevance",
     limit: 6,
     ...(graduationYear ? { eligibleBatch: graduationYear } : {}),
@@ -156,6 +169,7 @@ export function recommendedJobsParams(
 
 export function RecommendedJobs() {
   const { data: profile } = useGetProfile();
+  const { apply, pending } = useApply();
 
   const { data, isLoading } = useListJobs(
     recommendedJobsParams(profile?.graduationYear),
@@ -201,7 +215,12 @@ export function RecommendedJobs() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {jobs.slice(0, 6).map((job) => (
-              <JobCard key={job.id} job={job} />
+              <JobCard
+                key={job.id}
+                job={job}
+                onApply={apply}
+                isPending={pending.has(job.id)}
+              />
             ))}
           </div>
         )}
