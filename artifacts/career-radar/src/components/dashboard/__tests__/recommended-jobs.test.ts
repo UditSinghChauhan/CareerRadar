@@ -59,6 +59,7 @@ describe("recommendedJobsParams", () => {
     // "N matching" count next to the heading would stop meaning anything.
     expect(Object.keys(recommendedJobsParams(2027)).sort()).toEqual([
       "eligibleBatch",
+      "hideApplied",
       "isFresherEligible",
       "limit",
       "sort",

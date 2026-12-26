@@ -87,6 +87,14 @@ export const applicationsService = {
       clerkId,
       data.jobId,
     );
+    // A saved job is a shortlist entry; applying to it is the next step.
+    if (existing?.status === "saved" && data.status === "applied") {
+      const moved = await applicationsRepository.update(existing.id, clerkId, {
+        status: "applied",
+        appliedDate: toDate(data.appliedDate) ?? new Date(),
+      });
+      if (moved) return moved;
+    }
     if (existing) throw new Error("You have already applied to this job");
 
     const status = data.status ?? "saved";
@@ -133,10 +141,19 @@ export const applicationsService = {
     const existing = await applicationsRepository.findById(id, clerkId);
     if (!existing) return null;
 
+    // Moved to Applied by hand, on the board or in the table: dated today, so
+    // it counts towards today's target as the Apply button's rows do.
+    const appliedDate =
+      data.status === "applied" &&
+      data.appliedDate === undefined &&
+      !existing.appliedDate
+        ? new Date()
+        : toDate(data.appliedDate);
+
     return applicationsRepository.update(id, clerkId, {
       ...data,
       followUpDate: toDate(data.followUpDate),
-      appliedDate: toDate(data.appliedDate),
+      appliedDate,
     });
   },
 

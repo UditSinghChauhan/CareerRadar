@@ -117,7 +117,7 @@ export const UpdateProfileBody = zod.object({
   "degree": zod.string().optional(),
   "branch": zod.string().optional(),
   "graduationYear": zod.number().nullish().describe('Null clears it.'),
-  "cgpa": zod.number().optional(),
+  "cgpa": zod.number().nullish().describe('Null clears it.'),
   "skills": zod.array(zod.string()).optional(),
   "resumeUrl": zod.string().optional(),
   "linkedinUrl": zod.string().optional(),
@@ -486,7 +486,7 @@ export const ListJobsQueryParams = zod.object({
   "branches": zod.array(zod.coerce.string()).optional().describe('Phase 7. Branches OR-ed together. Same \"names none matches anything\" rule as `batches`.'),
   "skills": zod.array(zod.coerce.string()).optional().describe('Phase 7. Required skills OR-ed together. Unlike `batches` and `branches` there is NO empty-allowance: a posting that lists no skills matches nothing here.'),
   "sourcePlatform": zod.coerce.string().optional().describe('Phase 7. Exact match on the provider a posting came from.'),
-  "hideApplied": zod.coerce.boolean().default(listJobsQueryHideAppliedDefault).describe('Phase 7. Hide rows the signed-in caller already has an application for, in any pipeline stage. Ignored for an anonymous caller, who has no applications.'),
+  "hideApplied": zod.coerce.boolean().default(listJobsQueryHideAppliedDefault).describe('Phase 7. Hide rows the signed-in caller has applied to, whatever stage it has reached. A row only saved stays. Ignored for an anonymous caller, who has no applications.'),
   "sort": zod.enum(['newest', 'relevance', 'deadline', 'salary', 'company']).default(listJobsQuerySortDefault).describe('`newest` (default, the pre-2.1 order — posted date desc), `relevance` (Phase 2.1 — relevanceScore desc, unclassified last, newest first among equal scores), or the Phase 7 additions: `deadline` (soonest first, no deadline last), `salary` (the best of salaryMax \/ salaryMin \/ stipend, highest first) and `company` (company name, A–Z). The last three were browser-side sorts over the fetched window before Phase 7 and so only ever ordered part of the result set.'),
   "page": zod.coerce.number().min(1).default(listJobsQueryPageDefault),
   "limit": zod.coerce.number().min(1).max(listJobsQueryLimitMax).default(listJobsQueryLimitDefault).describe('Rows per page. Phase 7 raised the server-side cap from 100 to 200; a larger value is clamped rather than rejected.')
@@ -1240,6 +1240,7 @@ export const ListApplicationsResponse = zod.object({
 
 
 /**
+ * A job already saved moves to applied when that is the status sent, and keeps its notes. Any other existing application is a 409.
  * @summary Create an application
  */
 export const CreateApplicationBody = zod.object({

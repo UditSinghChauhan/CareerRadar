@@ -28,6 +28,7 @@ import {
   URGENCY_TEXT,
   type DeadlineUrgency,
 } from "@/lib/deadline";
+import { SOURCE_LABELS } from "@/lib/sources";
 
 interface JobCardProps {
   job: Job;
@@ -159,26 +160,6 @@ function matchScoreClass(score: number): string {
   return "bg-muted text-muted-foreground border-border";
 }
 
-const sourcePlatformLabels: Record<string, string> = {
-  greenhouse: "Greenhouse",
-  lever: "Lever",
-  ashby: "Ashby",
-  linkedin: "LinkedIn",
-  naukri: "Naukri",
-  internshala: "Internshala",
-  unstop: "Unstop",
-  wellfound: "Wellfound",
-  smartrecruiters: "SmartRecruiters",
-  workday: "Workday",
-  adzuna: "Adzuna",
-  arbeitnow: "Arbeitnow",
-  jobicy: "Jobicy",
-  jsearch: "JSearch",
-  remoteok: "Remote OK",
-  remotive: "Remotive",
-  manual: "Capture",
-};
-
 /**
  * Hiring systems a company runs itself, so the posting is the company's own.
  * An aggregator's copy or a pasted posting has a link too, but nobody has
@@ -216,9 +197,7 @@ function JobCardImpl({
   const jobIsNewToday = isNewToday(job.createdAt);
   const platform = job.sourcePlatform ?? null;
   const isEmployersBoard = platform !== null && EMPLOYER_BOARDS.has(platform);
-  const platformLabel = platform
-    ? (sourcePlatformLabels[platform] ?? platform)
-    : null;
+  const platformLabel = platform ? (SOURCE_LABELS[platform] ?? platform) : null;
 
   const batches = job.eligibleBatch ?? [];
   const branches = job.eligibleBranches ?? [];
@@ -520,84 +499,81 @@ function JobCardImpl({
 
         <div className="flex flex-shrink-0 items-center gap-1.5">
           {applicationStatus ? (
-            <>
-              <Badge
-                variant="outline"
-                data-testid="application-status-badge"
-                className={`h-6 gap-1 px-2 text-[11px] font-medium ${statusBadgeClass(applicationStatus)}`}
-              >
-                {applicationStatus === "applied" ? (
-                  <>
-                    <Check className="h-3 w-3" />
-                    Applied
-                    {appliedDate ? ` · ${formatDate(appliedDate)}` : ""}
-                  </>
-                ) : (
-                  statusLabel(applicationStatus)
-                )}
-              </Badge>
-              {job.applyUrl && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-muted-foreground hover:text-primary"
-                      asChild
-                    >
-                      <a
-                        href={job.applyUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="Open posting"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="top" className="text-xs">
-                    Open posting
-                  </TooltipContent>
-                </Tooltip>
+            <Badge
+              variant="outline"
+              data-testid="application-status-badge"
+              className={`h-6 gap-1 px-2 text-[11px] font-medium ${statusBadgeClass(applicationStatus)}`}
+            >
+              {applicationStatus === "applied" ? (
+                <>
+                  <Check className="h-3 w-3" />
+                  Applied
+                  {appliedDate ? ` · ${formatDate(appliedDate)}` : ""}
+                </>
+              ) : (
+                statusLabel(applicationStatus)
               )}
-            </>
+            </Badge>
           ) : (
-            <>
-              {onSave && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-8 px-2.5 text-xs"
-                  disabled={isApplyPending}
-                  onClick={() => onSave(job.id)}
-                >
-                  Save
-                </Button>
-              )}
-              {job.applyUrl && (
-                <Button
-                  size="sm"
-                  data-testid="apply-button"
-                  aria-label={`Apply to ${job.title} (opens the posting)`}
-                  className="h-8 flex-shrink-0 gap-1 px-3 text-xs"
-                  disabled={isApplyPending}
-                  onClick={() => {
-                    // MUST stay synchronous and first: a popup blocker will
-                    // swallow window.open if it runs after an await.
-                    window.open(
-                      job.applyUrl as string,
-                      "_blank",
-                      "noopener,noreferrer",
-                    );
-                    onApply?.(job.id);
-                  }}
-                >
-                  Apply
-                  <ExternalLink className="h-3 w-3" />
-                </Button>
-              )}
-            </>
+            onSave && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 px-2.5 text-xs"
+                disabled={isApplyPending}
+                onClick={() => onSave(job.id)}
+              >
+                Save
+              </Button>
+            )
           )}
+          {/* Saved is a shortlist: applying is still the next step. */}
+          {job.applyUrl &&
+            (applicationStatus && applicationStatus !== "saved" ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-muted-foreground hover:text-primary"
+                    asChild
+                  >
+                    <a
+                      href={job.applyUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Open posting"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="text-xs">
+                  Open posting
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              <Button
+                size="sm"
+                data-testid="apply-button"
+                aria-label={`Apply to ${job.title} (opens the posting)`}
+                className="h-8 flex-shrink-0 gap-1 px-3 text-xs"
+                disabled={isApplyPending}
+                onClick={() => {
+                  // MUST stay synchronous and first: a popup blocker will
+                  // swallow window.open if it runs after an await.
+                  window.open(
+                    job.applyUrl as string,
+                    "_blank",
+                    "noopener,noreferrer",
+                  );
+                  onApply?.(job.id);
+                }}
+              >
+                Apply
+                <ExternalLink className="h-3 w-3" />
+              </Button>
+            ))}
         </div>
       </div>
     </article>

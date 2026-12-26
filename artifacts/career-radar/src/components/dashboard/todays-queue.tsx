@@ -21,19 +21,14 @@
  * rather than engine text repeated on every row.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   useGetDailyQueue,
   useCreateApplication,
   useDismissJob,
-  getGetDailyQueueQueryKey,
-  getGetApplicationStatusMapQueryKey,
-  getListApplicationsQueryKey,
-  getGetDashboardSummaryQueryKey,
-  getListJobsQueryKey,
+  useRestoreDismissedJob,
 } from "@workspace/api-client-react";
 import type { QueueItem } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -60,6 +55,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "wouter";
+import { useAppliedToast, useRefreshApplications } from "@/lib/apply";
 import { isDemoReadOnly } from "@/lib/demo";
 import { CompanyMark } from "@/components/company-mark";
 
@@ -324,10 +320,12 @@ function QueueRow({
 // ─── The card ─────────────────────────────────────────────────────────────────
 
 export function TodaysQueue() {
-  const queryClient = useQueryClient();
   const { data, isLoading, isError, refetch, isFetching } = useGetDailyQueue();
   const { mutateAsync: createApplication } = useCreateApplication();
   const { mutateAsync: dismissJob } = useDismissJob();
+  const { mutateAsync: restoreJob } = useRestoreDismissedJob();
+  const refreshAfterAction = useRefreshApplications();
+  const showApplied = useAppliedToast();
 
   // Per-row, not the mutation's global isPending: one in-flight apply must
   // not disable every other row's buttons.
@@ -339,8 +337,6 @@ export function TodaysQueue() {
    */
   const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
 
-  const queueKey = useMemo(() => getGetDailyQueueQueryKey(), []);
-
   const markPending = useCallback((jobId: string, pending: boolean) => {
     setPendingIds((prev) => {
       const next = new Set(prev);
@@ -350,21 +346,13 @@ export function TodaysQueue() {
     });
   }, []);
 
-  /** Everything that changes when a row leaves the queue. */
-  const refreshAfterAction = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: queueKey });
-    void queryClient.invalidateQueries({
-      queryKey: getGetApplicationStatusMapQueryKey(),
+  const putBack = useCallback((jobId: string) => {
+    setRemovedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(jobId);
+      return next;
     });
-    void queryClient.invalidateQueries({
-      queryKey: getListApplicationsQueryKey(),
-    });
-    void queryClient.invalidateQueries({
-      queryKey: getGetDashboardSummaryQueryKey(),
-    });
-    // The jobs list hides dismissed rows too.
-    void queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
-  }, [queryClient, queueKey]);
+  }, []);
 
   const handleApply = useCallback(
     (jobId: string, applyUrl: string) => {
@@ -376,21 +364,21 @@ export function TodaysQueue() {
         markPending(jobId, true);
         setRemovedIds((prev) => new Set(prev).add(jobId));
         try {
-          await createApplication({
+          const application = await createApplication({
             data: {
               jobId,
               status: "applied",
               appliedDate: new Date().toISOString(),
             },
           });
+          showApplied(application, {
+            wasSaved: false, // the queue leaves out jobs already saved
+            onUndone: () => putBack(jobId),
+          });
         } catch (err) {
           // The tab is already open and must not be undone; put the row back
           // so the user can retry logging it.
-          setRemovedIds((prev) => {
-            const next = new Set(prev);
-            next.delete(jobId);
-            return next;
-          });
+          putBack(jobId);
           markPending(jobId, false);
           if (isDemoReadOnly(err)) return;
           toast.error("Opened the posting, but could not log the application");
@@ -400,7 +388,7 @@ export function TodaysQueue() {
         refreshAfterAction();
       })();
     },
-    [createApplication, markPending, refreshAfterAction],
+    [createApplication, markPending, putBack, refreshAfterAction, showApplied],
   );
 
   const handleDismiss = useCallback(
@@ -411,11 +399,7 @@ export function TodaysQueue() {
         try {
           await dismissJob({ id: jobId, data: {} });
         } catch (err) {
-          setRemovedIds((prev) => {
-            const next = new Set(prev);
-            next.delete(jobId);
-            return next;
-          });
+          putBack(jobId);
           markPending(jobId, false);
           if (isDemoReadOnly(err)) return;
           toast.error("Could not dismiss that job");
@@ -423,10 +407,24 @@ export function TodaysQueue() {
         }
         markPending(jobId, false);
         refreshAfterAction();
-        toast.success("Dismissed", { description: "It won't come back." });
+        toast.success("Dismissed", {
+          description: "It stays out of your ten and your Jobs list.",
+          duration: 10_000,
+          action: {
+            label: "Undo",
+            onClick: () => {
+              restoreJob({ id: jobId })
+                .then(() => {
+                  putBack(jobId);
+                  refreshAfterAction();
+                })
+                .catch(() => toast.error("Could not bring that job back"));
+            },
+          },
+        });
       })();
     },
-    [dismissJob, markPending, refreshAfterAction],
+    [dismissJob, markPending, putBack, refreshAfterAction, restoreJob],
   );
 
   const progress = data?.progress;
