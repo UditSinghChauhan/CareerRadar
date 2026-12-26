@@ -204,7 +204,6 @@ function toJobData(job: ScorableJob) {
     location: job.location,
     jobType: job.jobType,
     eligibleBranches: job.eligibleBranches,
-    minCgpa: job.minCgpa,
   };
 }
 

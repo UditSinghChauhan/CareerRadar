@@ -151,19 +151,15 @@ router.get("/ai/jobs/:id/match", requireAuth, async (req, res) => {
       location: job.location,
       jobType: job.jobType,
       eligibleBranches: job.eligibleBranches,
-      minCgpa: job.minCgpa,
     };
 
     const result = await getOrCompute({
       profileId: profile.id,
       profile: {
-        name: profile.name,
         skills: profile.skills ?? [],
         degree: profile.degree,
         branch: profile.branch,
-        college: profile.college,
         graduationYear: profile.graduationYear,
-        cgpa: profile.cgpa,
         resumeUrl: profile.resumeUrl,
       },
       jobId,
@@ -254,13 +250,10 @@ export async function runBatchScoringForOwner(options: {
   const [profile] = await db
     .select({
       id: profilesTable.id,
-      name: profilesTable.name,
       skills: profilesTable.skills,
       degree: profilesTable.degree,
       branch: profilesTable.branch,
-      college: profilesTable.college,
       graduationYear: profilesTable.graduationYear,
-      cgpa: profilesTable.cgpa,
       resumeUrl: profilesTable.resumeUrl,
     })
     .from(profilesTable)
@@ -304,13 +297,10 @@ export async function runBatchScoringForOwner(options: {
   return runBatchScoring(
     {
       id: profile.id,
-      name: profile.name,
       skills: profile.skills ?? [],
       degree: profile.degree,
       branch: profile.branch,
-      college: profile.college,
       graduationYear: profile.graduationYear,
-      cgpa: profile.cgpa,
       resumeUrl: profile.resumeUrl,
     },
     { limit, ...(options.dryRun !== undefined && { dryRun: options.dryRun }) },
