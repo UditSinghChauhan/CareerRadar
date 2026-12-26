@@ -728,6 +728,96 @@ describe("classifyJob — score", () => {
   });
 });
 
+// ─── Software roles first ────────────────────────────────────────────────────
+
+describe("classifyJob — software roles rank above everything else", () => {
+  // Everything a live posting can earn: India, remote, new, with a deadline.
+  const best = (title: string) =>
+    classifyJob({
+      title,
+      description: "2027 batch. Final year students welcome.",
+      isIndia: true,
+      isRemote: true,
+      postedDate: NOW,
+      deadline: new Date(NOW.getTime() + 864e5),
+      now: NOW,
+    });
+  const plainSoftware = classifyJob({
+    title: "Java Developer",
+    isIndia: true,
+    now: NOW,
+  }).score;
+
+  // Titles from the live table, 2026-12-26, with the score they had there.
+  it.each([
+    "Platform Operations - Management Trainee", // 100
+    "Freshers and Experienced Security Personnel - BLR & BOM", // 95
+    "Junior IT Hardware Sales Executive", // 85
+    "Apprentice- Purchasing", // 85
+    "Video Editor-Hindi - Intern(Gyan Tv)", // 85
+    "WFH Entry Level Hotel Coordinator", // 80
+    "MBA Freshers - Project Coordinator", // 80
+    "Computer and Data Operator (Fresher) (Andheri West)", // 80
+    "SEO Specialist - Fresher", // 80
+    "Jr Operation Executive", // 80
+    "Jr Technical Trainer (Full Stack)", // 95
+    "Graduate Mechanical Engineer",
+  ])("%s stays listed, below any software role", (title) => {
+    const r = best(title);
+    expect(r.isFresherEligible).toBe(true);
+    expect(r.score).toBeLessThan(plainSoftware);
+    for (const { score } of Object.values(r.byBatch)) {
+      expect(score).toBeLessThan(plainSoftware);
+    }
+  });
+
+  it.each([
+    "Executive - SLP & Security", // 80
+    "Assistant Engineer - Project Management", // 70
+    "Medical Recs Coding & Transc. Analyst", // 70
+    "Cluster Head - Security & Investigation", // 70
+    "IT Trainer", // 70
+    "Generative AI with MernStack and Deep Learning Mentors", // 70
+    "Civil Engineer",
+  ])("%s is not an early-career software role", (title) => {
+    expect(track(title)).toBe("not_relevant");
+  });
+
+  it.each([
+    "Software Development Engineer, Payroll",
+    "Software Engineer, Sales Platform",
+    "Backend Developer - HR Tech",
+    "Full Stack Developer (Marketing)",
+    "Data Engineer, Audit Analytics",
+    "Embedded Engineer - Electrical Systems",
+    "Security Engineer — Offensive Security",
+    "Associate Security Platform Engineer",
+    "Networking Managed Services Engineer (L1)",
+    "Salesforce Developer",
+    "Prompt Engineer",
+    "Database Reliability Engineer",
+  ])("%s is", (title) => {
+    expect(track(title)).toBe("early_career");
+  });
+
+  it.each([
+    "Junior Network Engineer",
+    "Software Tester Trainee",
+    "Fullstack AI Intern",
+    "Trainee Security Analyst",
+    "Production Support Engineer Intern",
+    "Graduate Engineer Trainee",
+    "Software Engineer Intern, Customer Support Tools",
+    "Shopify Developer Intern",
+  ])("%s keeps its full score", (title) => {
+    expect(best(title).score).toBe(100);
+  });
+
+  it("a business developer is not a developer", () => {
+    expect(best("Business Developer - Sales, Fresher").score).toBe(40);
+  });
+});
+
 // ─── Postings that sell the job ──────────────────────────────────────────────
 
 describe("classifyJob — paid placements", () => {

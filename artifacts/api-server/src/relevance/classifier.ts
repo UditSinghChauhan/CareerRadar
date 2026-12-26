@@ -73,7 +73,8 @@
  *     restriction beats boilerplate, and the −40 stands.
  * Three modifiers the spec does not list, added so the ranking survives the
  * live data: a title with no engineering role noun −15, an explicitly
- * non-technical title (voice process, BPO, sales, HR, …) −20, and an on-site
+ * non-technical title (voice process, BPO, sales, HR, …) −20 and at most 40,
+ * and an on-site
  * posting scoped to another country (isIndia false, not remote) −25. Without
  * them "International Process Associate" internships and a Maryland SDE
  * internship both tie an India SDE internship at the 100 cap. isIndia null
@@ -182,7 +183,7 @@ const INTERN_SUBSTRING_TRAP_RE =
 
 /** Rule 2 — seniority words. `sr` needs its own alternative: "Sr." has no \b after the dot. */
 const SENIORITY_RE =
-  /\b(senior|staff|principal|lead|manager|director|architect|head of|vp|chief|cto|ceo|cfo|coo|avp|svp|evp)\b|\bsr\b\.?/i;
+  /\b(senior|staff|principal|lead|manager|director|architect|head of|vp|chief|cto|ceo|cfo|coo|avp|svp|evp)\b|\b(cluster|regional|area|zonal|team|department) head\b|\bsr\b\.?/i;
 
 /** Roman level II and up, case-sensitive so "iv" in prose never fires. */
 const ROMAN_LEVEL_RE = /\b(II|III|IV|V)\b/;
@@ -225,12 +226,30 @@ const ROLE_NOUN_RE =
   /\b(software|engineer(ing)?|developer|dev|sde|swe|sdet|programmer|programming|coding|full[ -]?stack|front[ -]?end|back[ -]?end|mobile|android|ios|flutter|react(js| native)?|angular|vue|node(js)?|python|java|golang|rust|kotlin|swift|typescript|javascript|c\+\+|\.net|dotnet|data (scientist|science|engineer|analyst|analytics)|machine learning|deep learning|ml|ai|nlp|computer vision|devops|sre|cloud|qa|quality assurance|test(ing|er)?|automation|embedded|firmware|systems?|platform|infrastructure|security|cyber|blockchain|web3|database|dba|api|architecture|technical|technology|it)\b/i;
 
 /**
- * Titles that name a plainly non-technical role. Not an exclusion — an
- * "International Voice Process" fresher posting is still a fresher posting —
- * but it must not outrank an SDE internship.
+ * Titles that name a plainly non-software role. For internships and fresher
+ * postings this is not an exclusion (an "International Voice Process" fresher
+ * posting is still a fresher posting), but it caps the score below any
+ * software role: see NON_TECH_CAP.
  */
 const NON_TECH_RE =
-  /\b(voice process|(international|domestic) voice|voice support|chat process|process associate|technical support|tech support|non[- ]voice|bpo|kpo|call cent(er|re)|customer (service|support|care|success)|telecall(er|ing)?|tele[- ]?sales|sales|marketing|recruit(er|ing|ment)?|talent acquisition|hr|human resources|accountant|accounts|audit(or)?|payroll|procurement|admin|receptionist|maid|driver|barber|labou?rer|chef|cook|waiter|nurse|teacher|faculty|tutor|content writ(er|ing)|copywriter|graphic design(er)?|social media|cashier|housekeeping|security guard|annotat(or|ion)|data (entry|rater|labell?ing|labell?er)|rater|transcri(ber|ption))\b/i;
+  /\b(voice process|(international|domestic) voice|voice support|chat process|process associate|technical support|tech support|non[- ]voice|bpo|kpo|call cent(er|re)|customer (service|support|care|success)|telecall(er|ing)?|tele[- ]?sales|sales|marketing|seo|recruit(er|ing|ment)?|talent acquisition|hr|human resources|accountant|accounts|audit(or)?|payroll|procurement|purchasing|admin|receptionist|maid|driver|barber|labou?rer|chef|cook|waiter|nurse|hotel|hospitality|cashier|housekeeping|security (guard|personnel|officer|supervisor|staff)|security (&|and) investigation|loss prevention|slp|medical (recs?|records?|cod(er|ing)|billing|scribe|transcription)|content writ(er|ing)|copywriter|graphic design(er)?|video editor|social media|management trainee|project (coordinator|coordination|management)|(jr\.?|junior) operations? executive|data operator|annotat(or|ion)|data (entry|rater|labell?ing|labell?er)|rater|transcri(ber|ption)|(civil|mechanical|electrical|structural|chemical|automobile|industrial|biomedical|hvac|piping|welding|site|field service|service|maintenance|sales) engineer(s|ing)?)\b/i;
+
+/** Teaches or trains, so naming a language ("Python Trainer") does not make it a coding role. */
+const TEACHING_RE =
+  /\b(trainers?|mentors?|teachers?|faculty|tutors?|instructors?|lecturers?)\b/i;
+
+/**
+ * Builds software, whatever the product is for. "Software Development
+ * Engineer, Payroll" and "Backend Developer - Sales Platform" are coding jobs
+ * that happen to name a business function, so this beats NON_TECH_RE.
+ */
+const CODER_RE =
+  /\b(software (engineer|developer|development|programmer|test(er|ing)?|qa)|(?<!\b(business|content|course|curriculum|sales|market|people|community|partner|talent|leadership|real estate) )developers?|programmers?|sde|swe|sdet|full[ -]?stack|front[ -]?end|back[ -]?end|devops|sre|(data|ml|machine learning|ai|cloud|platform|embedded|firmware|security) engineer(ing)?|data scientist)\b/i;
+
+function isNonTech(title: string): boolean {
+  if (TEACHING_RE.test(title)) return true;
+  return NON_TECH_RE.test(title) && !CODER_RE.test(title);
+}
 
 /** Batch inference — §2.1: `\b20(2[5-9])\b`, kept within ±2 of the current year. */
 const BATCH_YEAR_RE = /\b20(2[5-9])\b/g;
@@ -292,6 +311,14 @@ const TRACK_BASE: Record<Exclude<RelevanceTrack, "not_relevant">, number> = {
   new_grad: 85,
   early_career: 60,
 };
+
+/**
+ * The ceiling for a non-software title, applied after every bonus. Without it
+ * the bonuses undid the −20: "WFH Entry Level Hotel Coordinator" scored 80 on
+ * the live table (2026-12-26), above Java Developer at 70. It also keeps them
+ * under the 70 a job needs to be announced (notifications/generator.ts).
+ */
+const NON_TECH_CAP = 40;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -519,7 +546,7 @@ export function classifyJob(input: ClassifyJobInput): RelevanceResult {
   const roleLevel = ROLE_LEVEL_RE.test(title);
   const titleMinYears = minYearsInText(title);
   const roleNoun = ROLE_NOUN_RE.test(title);
-  const nonTech = NON_TECH_RE.test(title);
+  const nonTech = isNonTech(title);
 
   let track: RelevanceTrack;
   let seniorityExcluded = false;
@@ -643,19 +670,23 @@ export function classifyJob(input: ClassifyJobInput): RelevanceResult {
   if (nonTech) {
     score -= 20;
     signals.push("non-technical role in title −20");
+    if (score > NON_TECH_CAP) {
+      signals.push(`non-technical role, capped at ${NON_TECH_CAP}`);
+    }
   }
+  const cap = nonTech ? NON_TECH_CAP : 100;
 
   const byBatch: RelevanceResult["byBatch"] = {};
   for (const y of scoredBatches(now)) {
     const read = readBatch(batch, y, now);
     if (!read) continue;
     const { delta, ...entry } = read;
-    byBatch[y] = { ...entry, score: clampScore(score + delta) };
+    byBatch[y] = { ...entry, score: Math.min(cap, clampScore(score + delta)) };
   }
 
   return {
     track,
-    score: clampScore(score),
+    score: Math.min(cap, clampScore(score)),
     isFresherEligible: true,
     seniorityExcluded: false,
     inferredBatches,
