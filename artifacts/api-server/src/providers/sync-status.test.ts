@@ -20,12 +20,18 @@ vi.mock("@workspace/db", async () => {
 
 // The registry and the config table are the app's real ones and would make
 // every assertion here depend on which companies happen to be configured this
-// month. Two providers is enough to prove every branch.
+// month. A handful is enough to prove every branch.
 vi.mock("./registry", () => ({
   providerRegistry: {
     list: () => [
       { name: "greenhouse", displayName: "Greenhouse", hasPublicApi: true },
       { name: "adzuna", displayName: "Adzuna", hasPublicApi: true },
+      {
+        name: "jsearch",
+        displayName: "JSearch",
+        hasPublicApi: true,
+        minIntervalHours: 24,
+      },
       { name: "unstop", displayName: "Unstop", hasPublicApi: false },
     ],
   },
@@ -290,12 +296,62 @@ describe("getSyncStatus", () => {
     expect(status.providers.map((p) => p.name)).toEqual([
       "adzuna",
       "greenhouse",
+      "jsearch",
       "unstop",
     ]);
     expect(find(status, "adzuna").state).toBe("never_run");
     // No enabled config points at unstop — that is the ToS stub, not a fault.
     expect(find(status, "unstop").state).toBe("disabled");
     expect(find(status, "greenhouse").configuredCompanies).toBe(2);
+  });
+
+  describe("a provider that gates itself to one run a day", () => {
+    beforeEach(() => {
+      enabledConfigs.mockReturnValue([
+        { providerName: "jsearch", companySlug: "__jsearch__" },
+      ]);
+    });
+
+    it("is ok while its syncs are being skipped, and reports the real run", async () => {
+      await log({ provider: "jsearch", status: "success", startedAt: ago(20) });
+      await log({ provider: "jsearch", status: "skipped", startedAt: ago(8) });
+      await log({ provider: "jsearch", status: "skipped", startedAt: ago(2) });
+
+      const row = find(await getSyncStatus(NOW), "jsearch");
+
+      expect(row.state).toBe("ok");
+      expect(row.lastRunAt).toBe(ago(20).toISOString());
+      expect(row.runs24h).toBe(1);
+    });
+
+    it("is stale once its own interval and two more syncs have passed", async () => {
+      await log({ provider: "jsearch", status: "success", startedAt: ago(35) });
+      expect(find(await getSyncStatus(NOW), "jsearch").state).toBe("ok");
+
+      await truncateAll(testDb);
+      await log({ provider: "jsearch", status: "success", startedAt: ago(37) });
+      expect(find(await getSyncStatus(NOW), "jsearch").state).toBe("stale");
+    });
+
+    it("stays failing through later skips, instead of a skip hiding the error", async () => {
+      await log({
+        provider: "jsearch",
+        status: "failure",
+        startedAt: ago(9),
+        error: "HTTP 429",
+      });
+      await log({ provider: "jsearch", status: "skipped", startedAt: ago(3) });
+
+      const row = find(await getSyncStatus(NOW), "jsearch");
+
+      expect(row.state).toBe("failing");
+      expect(row.lastError).toBe("HTTP 429");
+    });
+
+    it("is never_run when it has only ever been skipped", async () => {
+      await log({ provider: "jsearch", status: "skipped", startedAt: ago(3) });
+      expect(find(await getSyncStatus(NOW), "jsearch").state).toBe("never_run");
+    });
   });
 
   it("nothing has ever synced → nulls and fresh:false, not a throw", async () => {

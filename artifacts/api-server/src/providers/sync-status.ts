@@ -34,7 +34,7 @@
  * unchanged byte for byte; detail is asked for.
  */
 
-import { sql } from "drizzle-orm";
+import { ne, sql } from "drizzle-orm";
 import { db, providerSyncLogsTable } from "@workspace/db";
 import { providerRegistry } from "./registry";
 import { getEnabledConfigs } from "./config";
@@ -49,8 +49,9 @@ import { schedulerService } from "./scheduler";
  *                registered and configured, so this is a real regression:
  *                either the provider is failing silently or the cron stopped.
  *   failing    — its most recent run failed and nothing has succeeded since.
- *   never_run  — registered and enabled, but the log has no row for it. A
- *                newly added provider, or one the scheduler is not picking up.
+ *   never_run  — registered and enabled, but it has no run on record. A newly
+ *                added provider, one the scheduler is not picking up, or one
+ *                that has only ever been skipped (no API key).
  *   disabled   — registered, but no enabled config points at it. This covers
  *                the deliberate no-op stubs (internshala, unstop, wellfound),
  *                so their absence from the log is never read as a fault.
@@ -68,7 +69,7 @@ export interface ProviderSyncStatus {
   state: ProviderState;
   /** How many company/provider configs the scheduler runs for this provider. */
   configuredCompanies: number;
-  /** Most recent run of any status, ISO, or null. */
+  /** Most recent run, successful or not, ISO, or null. Skips are not runs. */
   lastRunAt: string | null;
   /** Most recent `success` run, ISO, or null. */
   lastSuccessAt: string | null;
@@ -87,7 +88,7 @@ export interface SyncStatus {
   status: "ok" | "unchecked";
   /** Most recent successful run across every provider — the headline number. */
   lastSyncAt: string | null;
-  /** Most recent run of any status across every provider. */
+  /** Most recent run, successful or not, across every provider. */
   lastRunAt: string | null;
   /** Age of `lastSyncAt` in seconds, or null when nothing has ever succeeded. */
   lastSyncAgeSeconds: number | null;
@@ -123,6 +124,7 @@ export interface SyncStatus {
  */
 export const STALE_INTERVAL_MULTIPLIER = 2;
 
+const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface LogAggregate {
@@ -155,7 +157,11 @@ function toDate(value: unknown): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** One grouped pass over the log: per provider, both timestamps and the 24h counters. */
+/**
+ * One grouped pass over the log: per provider, both timestamps and the 24h
+ * counters. Skipped rows are left out, or a provider waiting for its daily turn
+ * would show a "last run" newer than its last success and read as failing.
+ */
 async function readAggregates(since: Date): Promise<Map<string, LogAggregate>> {
   const cutoff = sql`${since.toISOString()}::timestamptz`;
   const recent = sql`${providerSyncLogsTable.startedAt} >= ${cutoff}`;
@@ -171,6 +177,7 @@ async function readAggregates(since: Date): Promise<Map<string, LogAggregate>> {
       jobsUpdated24h: sql`coalesce(sum(${providerSyncLogsTable.jobsUpdated}) filter (where ${recent}), 0)`,
     })
     .from(providerSyncLogsTable)
+    .where(ne(providerSyncLogsTable.status, "skipped"))
     .groupBy(providerSyncLogsTable.providerName);
 
   return new Map(
@@ -299,13 +306,15 @@ export async function getSyncStatus(
 
   const providers: ProviderSyncStatus[] = providerRegistry
     .list()
-    .map(({ name, displayName }) => {
+    .map(({ name, displayName, minIntervalHours = 0 }) => {
       const aggregate = aggregates.get(name);
       const configuredCompanies = configured.get(name) ?? 0;
       const state = classifyProvider({
         configuredCompanies,
         aggregate,
-        staleAfterMs,
+        // A provider that gates itself to once a day is not late until its own
+        // interval has passed and it has then missed two syncs like any other.
+        staleAfterMs: staleAfterMs + minIntervalHours * HOUR_MS,
         now,
       });
       return {

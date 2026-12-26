@@ -84,7 +84,7 @@ export const SyncStatusStatus = {
 } as const;
 
 /**
- * `ok` succeeded recently; `stale` has succeeded before but not within two scheduler intervals; `failing` its newest run failed and nothing succeeded after; `never_run` registered and enabled with no log rows; `disabled` no enabled config points at it, which is the expected state of the no-op ToS stubs.
+ * `ok` succeeded recently; `stale` has succeeded before but not within two scheduler intervals (plus its own minimum interval, for a provider that runs once a day); `failing` its newest run failed and nothing succeeded after; `never_run` registered and enabled with no run on record; `disabled` no enabled config points at it, which is the expected state of the no-op ToS stubs.
  */
 export type ProviderSyncStatusState = typeof ProviderSyncStatusState[keyof typeof ProviderSyncStatusState];
 
@@ -100,7 +100,7 @@ export const ProviderSyncStatusState = {
 export interface ProviderSyncStatus {
   name: string;
   displayName: string;
-  /** `ok` succeeded recently; `stale` has succeeded before but not within two scheduler intervals; `failing` its newest run failed and nothing succeeded after; `never_run` registered and enabled with no log rows; `disabled` no enabled config points at it, which is the expected state of the no-op ToS stubs. */
+  /** `ok` succeeded recently; `stale` has succeeded before but not within two scheduler intervals (plus its own minimum interval, for a provider that runs once a day); `failing` its newest run failed and nothing succeeded after; `never_run` registered and enabled with no run on record; `disabled` no enabled config points at it, which is the expected state of the no-op ToS stubs. */
   state: ProviderSyncStatusState;
   configuredCompanies: number;
   lastRunAt: string | null;

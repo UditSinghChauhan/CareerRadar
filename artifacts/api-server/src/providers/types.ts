@@ -91,6 +91,32 @@ export interface CompanyProviderConfig {
   extra?: Record<string, unknown>;
 }
 
+// ─── A run that did not happen ────────────────────────────────────────────────
+
+export type ProviderSkipReason =
+  /** The API key this provider needs is not set. */
+  | "not-configured"
+  /** A metered provider whose minimum interval has not elapsed. */
+  | "too-soon";
+
+/**
+ * Thrown by a provider that decided not to fetch at all.
+ *
+ * Returning `[]` instead would be read as "ran, and found nothing", and logged
+ * as a success. That is not a cosmetic difference: the metered gate waits a day
+ * from the last logged run, so a skip logged as a run restarts the wait, and
+ * the provider never runs again. The scheduler logs this as `skipped`.
+ */
+export class ProviderSkippedError extends Error {
+  constructor(
+    readonly reason: ProviderSkipReason,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ProviderSkippedError";
+  }
+}
+
 // ─── What a single provider run returns ───────────────────────────────────────
 
 export interface FetchResult {
@@ -106,6 +132,8 @@ export interface FetchResult {
    * skipped (empty fetch, aggregator platform) — see `staleness.ts`.
    */
   jobsClosed?: number;
+  /** Set when the provider decided not to run. Neither a success nor an error. */
+  skipped?: ProviderSkipReason;
   error?: string;
 }
 
@@ -126,8 +154,16 @@ export interface JobProvider {
   readonly hasPublicApi: boolean;
 
   /**
+   * Minimum hours between runs, for a provider that gates itself to run less
+   * often than the scheduler does. Absent when it runs on every sync.
+   */
+  readonly minIntervalHours?: number;
+
+  /**
    * Fetch all open jobs for the given company config.
    * Implementations must NOT scrape sites that prohibit it in their ToS.
+   *
+   * @throws {ProviderSkippedError} when the provider decides not to run.
    */
   fetchJobs(config: CompanyProviderConfig): Promise<ProviderJob[]>;
 }

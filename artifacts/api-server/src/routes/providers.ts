@@ -69,6 +69,7 @@ router.post("/providers/:name/run", requireOwner, async (req, res) => {
       companySlug,
       rawCount: result.rawCount,
       durationMs: result.durationMs,
+      skipped: result.skipped,
       error: result.error,
     });
   } catch (err: unknown) {

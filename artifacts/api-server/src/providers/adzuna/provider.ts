@@ -23,12 +23,16 @@
  * "adzuna" is in AGGREGATOR_PLATFORMS, and closeUnseenJobs disarms on platform
  * identity before reading any count. See providers/request-budget.ts.
  *
- * If the API keys are missing, logs a warning and returns [] — does NOT
- * throw, so a missing key never crashes the scheduler run.
+ * If the API keys are missing, the run is skipped with a warning; the scheduler
+ * carries on with the other providers.
  */
 
 import { AbstractProvider } from "../base/provider";
-import type { CompanyProviderConfig, ProviderJob } from "../types";
+import {
+  ProviderSkippedError,
+  type CompanyProviderConfig,
+  type ProviderJob,
+} from "../types";
 import { withRetry, httpGet } from "../retry";
 import { budgetFromEnv } from "../request-budget";
 import { slugify } from "../../lib/slugify";
@@ -105,7 +109,10 @@ export class AdzunaProvider extends AbstractProvider {
       logger.warn(
         "[adzuna:india] ADZUNA_APP_ID / ADZUNA_APP_KEY not set — skipping Adzuna sync.",
       );
-      return [];
+      throw new ProviderSkippedError(
+        "not-configured",
+        "ADZUNA_APP_ID / ADZUNA_APP_KEY not set",
+      );
     }
 
     const budget = budgetFromEnv(
