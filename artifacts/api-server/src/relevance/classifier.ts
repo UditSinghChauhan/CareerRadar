@@ -26,6 +26,8 @@
  *
  * PRIORITY
  * ────────
+ *   0. A posting that sells the job ("backdoor process", "this is a paid
+ *      service") → not_relevant, whatever the title says.
  *   1. A whole-word intern/trainee/apprentice/co-op title → internship, even
  *      when the title also says Senior. "Senior Software Engineer Intern" is
  *      an internship (UPGRADE.md §2.1, non-negotiable).
@@ -147,6 +149,24 @@ export interface ClassifyJobInput {
 }
 
 // ─── Patterns (all word-bounded) ──────────────────────────────────────────────
+
+/**
+ * Rule 0 — a recruiter who charges the applicant for a job. On the live table
+ * (2026-12-26) more than ten of these had fresher titles and scored 90 to
+ * 100, level with the best real openings. Matches how they describe the offer
+ * rather than the bare words: security roles write about backdoors, and
+ * honest employers write that they never charge a fee.
+ */
+const PAID_PLACEMENT_RE = new RegExp(
+  [
+    String.raw`\bback[\s-]?door\W+(?:direct\W+)?(?:process|placements?|opportunit(?:y|ies)|openings?|jobs?|freshers?|hiring|recruitment|offers?|consultan(?:t|ts|cy))\b`,
+    String.raw`jobs?\W+back[\s-]?door\b`,
+    String.raw`\b(?:this|it)(?:\s+is|['’]?s)\s+(?:a\s+)?paid\s+(?:consultancy\s+|placement\s+)?service\b`,
+    String.raw`\b(?:fees?|charges)\s+(?:are\s+)?(?:applicable|payable|apply)\b[^.\n]{0,30}\bafter\b[^.\n]{0,30}\b(?:placement|offer|joining|selection)\b`,
+    String.raw`\bfreshers?\b[^.\n]{0,40}\bcharges\s+(?:apply|involved)\b`,
+  ].join("|"),
+  "i",
+);
 
 /** Rule 1 — an internship by title. Beats every seniority marker. */
 const INTERN_TITLE_RE =
@@ -504,7 +524,10 @@ export function classifyJob(input: ClassifyJobInput): RelevanceResult {
   let track: RelevanceTrack;
   let seniorityExcluded = false;
 
-  if (internTitle) {
+  if (PAID_PLACEMENT_RE.test(`${title}\n${body}`)) {
+    track = "not_relevant";
+    signals.push("asks the applicant to pay for the job");
+  } else if (internTitle) {
     // Rule 1. The intern word wins outright — a "Senior Software Engineer
     // Intern" is an internship at a company with senior engineers.
     track = "internship";

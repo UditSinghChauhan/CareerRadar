@@ -728,6 +728,58 @@ describe("classifyJob — score", () => {
   });
 });
 
+// ─── Postings that sell the job ──────────────────────────────────────────────
+
+describe("classifyJob — paid placements", () => {
+  // Titles and wording from the live table, 2026-12-26.
+  it.each([
+    ["Data Science AI/ML Fresher", "HIRING ALERT BACKDOOR OPPORTUNITY"],
+    [
+      "Cyber Security Fresher",
+      "We provide all genuine software IT related jobs through backdoor process, if anyone interested contact me",
+    ],
+    ["Backdoor&Fresher&&Hyderabad", ""],
+    ["Fresher Software Developer", "ITJOBS-FRESHERJOBS-BACKDOOR"],
+    ["Software Developer", "Excellent Backdoor Openings Hyderabad"],
+    ["Fresher Software Developer", "Direct Backdoor Placements"],
+    [
+      "Software Developer Hyderabad Freshers",
+      "This is a paid consultancy service.Fees applicable only after successful placement",
+    ],
+    ["Fresher Software Hyderabad", "Its Paid Service"],
+    ["Fresher Software Developer Charges involved in Hyderabad", ""],
+    ["Software Intern", "Fresher Jobs available Charges apply NON-IT Jobs"],
+  ])("keeps %s out of the fresher lists", (title, description) => {
+    const r = classifyJob({ title, description, isIndia: true, now: NOW });
+    expect(r).toMatchObject({
+      track: "not_relevant",
+      isFresherEligible: false,
+      score: 0,
+    });
+    expect(r.signals).toEqual(["asks the applicant to pay for the job"]);
+  });
+
+  it.each([
+    [
+      "Security Research Intern",
+      "Reverse engineer malware and find backdoors in firmware.",
+    ],
+    [
+      "Graduate Engineer Trainee",
+      "We never charge a fee at any stage, before or after an offer.",
+    ],
+    ["SDE Intern", "This is a paid internship. Benefits: paid time off."],
+    [
+      "Backend Developer - Fresher",
+      "Build the payments service: fees, refunds and charges to cards.",
+    ],
+  ])("leaves %s alone", (title, description) => {
+    expect(
+      classifyJob({ title, description, now: NOW }).isFresherEligible,
+    ).toBe(true);
+  });
+});
+
 // ─── Determinism and the column shape ────────────────────────────────────────
 
 describe("classifyJob — shape", () => {
