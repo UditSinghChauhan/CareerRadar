@@ -227,6 +227,22 @@ export const GetDashboardSummaryResponse = zod.object({
 
 
 /**
+ * The companies whose jobs the user bookmarked, or, before the first bookmark, the ones with the most open roles.
+ * @summary Companies to watch, with the roles each has open to freshers
+ */
+export const GetDashboardCompaniesResponse = zod.object({
+  "bookmarked": zod.boolean().describe('False when these are the top hirers, not the user\'s own.'),
+  "companies": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "logoUrl": zod.string().nullish(),
+  "website": zod.string().nullish(),
+  "openRoles": zod.number().describe('Active roles a fresher can apply to.')
+}))
+})
+
+
+/**
  * Phase 3.1. Active, fresher-eligible jobs the user has neither applied to nor dismissed, ranked by `relevanceScore*0.40 + deadlineUrgency*0.30 + freshness*0.20 + dreamCompanyBoost*0.10`, with duplicate listings collapsed by (company, normalised title) keeping the highest-priority instance.
  *
  * Each item carries its components and a plain-language reason per component, computed server-side — the frontend must not recompute the ranking.

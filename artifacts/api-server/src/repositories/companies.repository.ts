@@ -1,7 +1,8 @@
-import { and, count, eq, ilike, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, ilike, inArray } from "drizzle-orm";
 import {
   db,
   companiesTable,
+  jobsTable,
   type InsertCompany,
   type Company,
 } from "@workspace/db";
@@ -54,6 +55,36 @@ export const companiesRepository = {
       .from(companiesTable)
       .where(eq(companiesTable.slug, slug));
     return row ?? null;
+  },
+
+  /**
+   * How many roles each company has open to freshers, most first: for the
+   * companies given, including any with none left, or the top hirers.
+   */
+  async withOpenRoles(limit: number, ids?: string[]) {
+    const openRoles = count(jobsTable.id);
+    return db
+      .select({
+        id: companiesTable.id,
+        name: companiesTable.name,
+        logoUrl: companiesTable.logoUrl,
+        website: companiesTable.website,
+        openRoles,
+      })
+      .from(companiesTable)
+      .leftJoin(
+        jobsTable,
+        and(
+          eq(jobsTable.companyId, companiesTable.id),
+          eq(jobsTable.status, "active"),
+          eq(jobsTable.isFresherEligible, true),
+        ),
+      )
+      .where(ids && inArray(companiesTable.id, ids))
+      .groupBy(companiesTable.id)
+      .having(ids ? undefined : gt(openRoles, 0))
+      .orderBy(desc(openRoles), companiesTable.name)
+      .limit(limit);
   },
 
   async create(data: InsertCompany): Promise<Company> {

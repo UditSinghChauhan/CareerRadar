@@ -514,6 +514,7 @@ export const jobsRepository = {
       .where(
         and(
           eq(jobsTable.status, "active"),
+          eq(jobsTable.isFresherEligible, true),
           lte(jobsTable.deadline, cutoff),
           sql`${jobsTable.deadline} >= NOW()`,
         ),
@@ -540,6 +541,7 @@ export const jobsRepository = {
       .where(
         and(
           eq(jobsTable.status, "active"),
+          eq(jobsTable.isFresherEligible, true),
           lte(jobsTable.deadline, cutoff),
           sql`${jobsTable.deadline} >= NOW()`,
         ),

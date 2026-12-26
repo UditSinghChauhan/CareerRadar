@@ -161,9 +161,9 @@ function EmptyState({
         {hasFilters
           ? "Try adjusting your filters or search query."
           : relevanceFiltered
-            ? "Nothing fresher-eligible in your default view. If the relevance backfill hasn't run yet, every job is still unclassified — Show everything sees past the classifier."
+            ? "No fresher roles match right now. Show everything includes roles that ask for more experience."
             : locationFiltered
-              ? "Nothing in your default locations. If the location backfill hasn't run yet, every job is still in the Unknown bucket."
+              ? "Nothing in these locations right now. Try all of them."
               : "No active job listings right now. Check back soon."}
       </p>
       <div className="flex gap-2 flex-wrap justify-center">
