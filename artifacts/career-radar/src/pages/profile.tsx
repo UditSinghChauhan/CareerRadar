@@ -4,6 +4,7 @@ import {
   useUpdateProfile,
   getGetProfileQueryKey,
 } from "@workspace/api-client-react";
+import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -194,7 +195,13 @@ export function ProfilePage() {
         </h1>
         <p className="max-w-[62ch] text-[15px] leading-relaxed text-muted-foreground text-pretty">
           Optional. Your graduation year sharpens which roles count as open to
-          you; the rest is for your own records and the AI match, when it is on.
+          you; the rest is for your own records and the AI match, when it is on.{" "}
+          <Link
+            href="/privacy"
+            className="text-foreground underline underline-offset-4"
+          >
+            What happens to your details
+          </Link>
         </p>
       </div>
 

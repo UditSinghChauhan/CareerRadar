@@ -1149,6 +1149,8 @@ export const HealthCheckDetail = {
   NUMBER_1: '1',
 } as const;
 
+export type ExportAccount200 = { [key: string]: unknown };
+
 export type GetDailyQueueParams = {
 /**
  * How many rows to return, 1–50. Defaults to 10, which is also the default daily target.

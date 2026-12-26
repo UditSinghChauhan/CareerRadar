@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { YourDataCard } from "@/components/settings/your-data-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Card,
@@ -306,6 +307,7 @@ export function SettingsPage() {
       </Card>
 
       <QueuePreferencesCard />
+      <YourDataCard />
     </div>
   );
 }
