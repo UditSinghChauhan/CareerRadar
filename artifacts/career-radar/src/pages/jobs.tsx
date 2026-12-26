@@ -13,7 +13,6 @@ import {
 import {
   useListJobs,
   useListBookmarks,
-  useListCompanies,
   useCreateBookmark,
   useDeleteBookmark,
   useGetProfile,
@@ -57,6 +56,7 @@ import {
   JobFilters,
   DEFAULT_FILTERS,
   countActiveFilters,
+  locationsFor,
   showEverything,
 } from "@/components/jobs/job-filters";
 import type { JobFiltersState } from "@/components/jobs/job-filters";
@@ -195,26 +195,30 @@ function EmptyState({
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 /**
- * The bookmarklet (see /tools/capture) navigates to
- * `/jobs?capture=1&url=...&text=...`. Read once, then scrub the query string so
- * a refresh does not re-open the dialog with a stale selection.
+ * What another page asked for: `?capture=1&url=...&text=...` from the
+ * bookmarklet (see /tools/capture), or `?company=<id>` from the dashboard.
+ * Read once, then scrubbed, so a refresh does not bring back a stale request.
  */
-function readCaptureParams(): { open: boolean; url: string; text: string } {
-  if (typeof window === "undefined") return { open: false, url: "", text: "" };
+function readParams() {
   const params = new URLSearchParams(window.location.search);
-  if (params.get("capture") !== "1") return { open: false, url: "", text: "" };
-
-  const url = params.get("url") ?? "";
-  const text = params.get("text") ?? "";
-  window.history.replaceState({}, "", window.location.pathname);
-  return { open: true, url, text };
+  const capturing = params.get("capture") === "1";
+  const companyId = params.get("company") ?? "";
+  if (capturing || companyId) {
+    window.history.replaceState({}, "", window.location.pathname);
+  }
+  return {
+    open: capturing,
+    url: capturing ? (params.get("url") ?? "") : "",
+    text: capturing ? (params.get("text") ?? "") : "",
+    companyId,
+  };
 }
 
 export function JobsPage() {
   const queryClient = useQueryClient();
 
   // ── Quick capture (Phase 4) ───────────────────────────────────────────────
-  const [captureParams] = useState(readCaptureParams);
+  const [captureParams] = useState(readParams);
   const [captureOpen, setCaptureOpen] = useState(captureParams.open);
 
   // ── Search ────────────────────────────────────────────────────────────────
@@ -246,7 +250,33 @@ export function JobsPage() {
   }, []);
 
   // ── Filters & sort ────────────────────────────────────────────────────────
-  const [filters, setFilters] = useState<JobFiltersState>(DEFAULT_FILTERS);
+  const { data: profileData } = useGetProfile();
+  const defaultFilters = useMemo<JobFiltersState>(
+    () => ({
+      ...DEFAULT_FILTERS,
+      locations: locationsFor(profileData?.preferredLocations),
+    }),
+    [profileData?.preferredLocations],
+  );
+  // Null until the student touches a filter, so the defaults can still follow
+  // a profile that arrives after the first render.
+  const [picked, setPicked] = useState<JobFiltersState | null>(() =>
+    captureParams.companyId
+      ? {
+          ...DEFAULT_FILTERS,
+          companyId: captureParams.companyId,
+          locations: [], // every open role there, wherever it is
+        }
+      : null,
+  );
+  const filters = picked ?? defaultFilters;
+  const setFilters = useCallback(
+    (next: JobFiltersState | ((current: JobFiltersState) => JobFiltersState)) =>
+      setPicked((prev) =>
+        typeof next === "function" ? next(prev ?? defaultFilters) : next,
+      ),
+    [defaultFilters],
+  );
   // Relevance by default (UPGRADE.md §2.3). The server sorts the window the
   // same way, so page 1 is the real top of the feed, not the newest 200.
   const [sort, setSort] = useState<SortKey>("relevance");
@@ -263,8 +293,6 @@ export function JobsPage() {
 
   // ── Data fetching ─────────────────────────────────────────────────────────
   const { data: bookmarksData } = useListBookmarks();
-  const { data: companiesData } = useListCompanies({ limit: 100 });
-  const { data: profileData } = useGetProfile();
   const profileBatch = profileData?.graduationYear ?? null;
 
   // Hoisted so the query key below is built from exactly the parameters the
@@ -566,8 +594,7 @@ export function JobsPage() {
   }, [page, jobsData]);
 
   const activeFilterCount =
-    countActiveFilters(filters) + (debouncedSearch ? 1 : 0);
-  const companies = companiesData?.data ?? [];
+    countActiveFilters(filters, defaultFilters) + (debouncedSearch ? 1 : 0);
   const relevanceFiltered =
     filters.fresherOnly || filters.tracks.length > 0 || filters.minScore > 0;
 
@@ -620,7 +647,7 @@ export function JobsPage() {
             <JobFilters
               filters={filters}
               onChange={setFilters}
-              companies={companies}
+              defaults={defaultFilters}
             />
           </div>
         </aside>
@@ -814,7 +841,7 @@ export function JobsPage() {
               locationFiltered={filters.locations.length > 0}
               relevanceFiltered={relevanceFiltered}
               onClear={() => {
-                setFilters(DEFAULT_FILTERS);
+                setFilters(defaultFilters);
                 setSearchInput("");
               }}
               onAllLocations={() =>
@@ -942,7 +969,7 @@ export function JobsPage() {
               onChange={(next) => {
                 setFilters(next);
               }}
-              companies={companies}
+              defaults={defaultFilters}
             />
           </div>
         </SheetContent>

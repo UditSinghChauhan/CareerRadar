@@ -3,6 +3,7 @@ import type { DashboardCompaniesCompaniesItem } from "@workspace/api-client-reac
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ExternalLink } from "lucide-react";
+import { Link } from "wouter";
 import { CompanyMark } from "@/components/company-mark";
 
 function CompanyCard({
@@ -10,17 +11,24 @@ function CompanyCard({
 }: {
   company: DashboardCompaniesCompaniesItem;
 }) {
-  const { name, logoUrl, website, openRoles } = company;
+  const { id, name, logoUrl, website, openRoles } = company;
   return (
     <div className="group flex items-center gap-3 p-3 rounded-lg border border-border hover:bg-secondary/40 transition-colors">
       <CompanyMark name={name} logoUrl={logoUrl} size="lg" />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium leading-tight">{name}</p>
-        <p className="text-xs text-muted-foreground">
-          {openRoles === 0
-            ? "No fresher roles open now"
-            : `${openRoles} open fresher role${openRoles === 1 ? "" : "s"}`}
-        </p>
+        {openRoles === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            No fresher roles open now
+          </p>
+        ) : (
+          <Link
+            href={`/jobs?company=${id}`}
+            className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          >
+            {openRoles} open fresher role{openRoles === 1 ? "" : "s"}
+          </Link>
+        )}
       </div>
       {website && (
         <a
