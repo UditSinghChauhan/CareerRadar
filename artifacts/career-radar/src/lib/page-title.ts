@@ -9,6 +9,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/tools/capture": "Capture",
   "/welcome": "Welcome",
   "/demo": "Demo",
+  "/privacy": "Privacy",
 };
 
 /** The tab says where you are: "Jobs · CareerRadar", not "CareerRadar". */

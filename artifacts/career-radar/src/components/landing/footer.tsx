@@ -26,6 +26,9 @@ export function LandingFooter({ signInHref }: { signInHref: string }) {
           <Link href={signInHref} className="lp-footer__link">
             Sign in
           </Link>
+          <Link href="/privacy" className="lp-footer__link">
+            Privacy
+          </Link>
           <a href={REPO_URL} className="lp-footer__link">
             Source on GitHub
           </a>

@@ -40,6 +40,7 @@ const signedInAs = (userId: string | null) =>
 const STUDENT_WRITES = [
   "PUT /profile",
   "PUT /settings",
+  "DELETE /account",
   "POST /applications",
   "PUT /applications/:id",
   "DELETE /applications/:id",

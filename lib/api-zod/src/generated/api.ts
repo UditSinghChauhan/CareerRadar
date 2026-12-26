@@ -148,6 +148,18 @@ export const UpdateProfileResponse = zod.object({
 
 
 /**
+ * @summary Delete the current user's data and sign-in, for good
+ */
+export const DeleteAccountResponse = zod.void()
+
+
+/**
+ * @summary Everything stored about the current user
+ */
+export const ExportAccountResponse = zod.record(zod.string(), zod.unknown())
+
+
+/**
  * @summary Get current user's settings
  */
 export const getSettingsResponseDailyApplicationTargetMax = 100;
