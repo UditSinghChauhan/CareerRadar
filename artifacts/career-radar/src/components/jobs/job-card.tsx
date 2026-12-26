@@ -28,6 +28,7 @@ import {
   URGENCY_TEXT,
   type DeadlineUrgency,
 } from "@/lib/deadline";
+import { SOURCE_LABELS } from "@/lib/sources";
 
 interface JobCardProps {
   job: Job;
@@ -159,26 +160,6 @@ function matchScoreClass(score: number): string {
   return "bg-muted text-muted-foreground border-border";
 }
 
-const sourcePlatformLabels: Record<string, string> = {
-  greenhouse: "Greenhouse",
-  lever: "Lever",
-  ashby: "Ashby",
-  linkedin: "LinkedIn",
-  naukri: "Naukri",
-  internshala: "Internshala",
-  unstop: "Unstop",
-  wellfound: "Wellfound",
-  smartrecruiters: "SmartRecruiters",
-  workday: "Workday",
-  adzuna: "Adzuna",
-  arbeitnow: "Arbeitnow",
-  jobicy: "Jobicy",
-  jsearch: "JSearch",
-  remoteok: "Remote OK",
-  remotive: "Remotive",
-  manual: "Capture",
-};
-
 /**
  * Hiring systems a company runs itself, so the posting is the company's own.
  * An aggregator's copy or a pasted posting has a link too, but nobody has
@@ -216,9 +197,7 @@ function JobCardImpl({
   const jobIsNewToday = isNewToday(job.createdAt);
   const platform = job.sourcePlatform ?? null;
   const isEmployersBoard = platform !== null && EMPLOYER_BOARDS.has(platform);
-  const platformLabel = platform
-    ? (sourcePlatformLabels[platform] ?? platform)
-    : null;
+  const platformLabel = platform ? (SOURCE_LABELS[platform] ?? platform) : null;
 
   const batches = job.eligibleBatch ?? [];
   const branches = job.eligibleBranches ?? [];
