@@ -7,7 +7,7 @@ import path from "path";
 const rawPort = process.env.PORT;
 const port = rawPort ? Number(rawPort) : 5173;
 
-// BASE_PATH: use env var if set (Replit), otherwise default to "/"
+// The path the site is served under, when that is not the domain root.
 const basePath = process.env.BASE_PATH ?? "/";
 
 /**
@@ -38,28 +38,7 @@ const stylesheetFirst: Plugin = {
 
 export default defineConfig({
   base: basePath,
-  plugins: [
-    stylesheetFirst,
-    react(),
-    tailwindcss({ optimize: false }),
-    // Replit-specific plugins only when running in Replit dev environment
-    ...(process.env.NODE_ENV !== "production" &&
-    process.env.REPL_ID !== undefined
-      ? [
-          await import("@replit/vite-plugin-runtime-error-modal").then((m) =>
-            m.default(),
-          ),
-          await import("@replit/vite-plugin-cartographer").then((m) =>
-            m.cartographer({
-              root: path.resolve(import.meta.dirname, ".."),
-            }),
-          ),
-          await import("@replit/vite-plugin-dev-banner").then((m) =>
-            m.devBanner(),
-          ),
-        ]
-      : []),
-  ],
+  plugins: [stylesheetFirst, react(), tailwindcss({ optimize: false })],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
@@ -85,8 +64,8 @@ export default defineConfig({
          * Phase 7. One 1.55 MB script was being rebuilt and re-downloaded in
          * full on every deploy. Splitting it by vendor means a returning
          * visitor re-fetches only the chunks that actually changed — in
-         * practice the app chunk, a few tens of kB — while React, Clerk,
-         * Radix and Recharts keep their long-lived cache entries, and the
+         * practice the app chunk, a few tens of kB — while React, Clerk
+         * and Radix keep their long-lived cache entries, and the
          * browser downloads them in parallel instead of end to end.
          *
          * BE CLEAR ABOUT WHAT THIS DOES NOT DO: the total bytes on a FIRST
@@ -112,22 +91,6 @@ export default defineConfig({
             return "react-vendor";
           }
           if (id.includes("@clerk")) return "clerk";
-          // Recharts drags in the whole d3 family. No page imports it since
-          // the funnel became plain HTML (2026-11-21); the rule stays so
-          // components/ui/chart.tsx, if used again, cannot land in a shared
-          // chunk the landing loads.
-          if (
-            id.includes("recharts") ||
-            id.includes("victory-vendor") ||
-            /[\\/]node_modules[\\/]d3-/.test(id) ||
-            // Recharts' own dependencies: without these lines they landed in
-            // the shared vendor chunk, which the landing page loads.
-            /[\\/]node_modules[\\/](lodash|decimal\.js-light|react-smooth|fast-equals|eventemitter3|tiny-invariant|recharts-scale|react-transition-group)[\\/]/.test(
-              id,
-            )
-          ) {
-            return "charts";
-          }
           // Forms are used by the signed-in app only.
           if (
             /[\\/]node_modules[\\/](react-hook-form|@hookform|zod)[\\/]/.test(
@@ -146,7 +109,7 @@ export default defineConfig({
           }
           if (id.includes("@radix-ui")) return "radix";
           if (id.includes("@tanstack")) return "query";
-          if (id.includes("lucide-react") || id.includes("react-icons")) {
+          if (id.includes("lucide-react")) {
             return "icons";
           }
           if (id.includes("date-fns")) return "date-fns";

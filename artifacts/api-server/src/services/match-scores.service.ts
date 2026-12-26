@@ -243,10 +243,3 @@ export async function profileForClerkId(clerkUserId: string) {
     .limit(1);
   return profile ?? null;
 }
-
-export const matchScoresService = {
-  getOrCompute,
-  profileFingerprint,
-  profileForClerkId,
-  dailyBudget,
-};
