@@ -1,17 +1,17 @@
 /**
  * Sync Routes
  * ───────────
- * Every route here that causes outbound traffic requires an authenticated
- * session, matching the boundary already applied to routes/providers.ts: read
- * only status is public, anything that triggers work is not.
+ * Every route here that causes outbound traffic is for the owner only,
+ * matching the boundary already applied to routes/providers.ts: read only
+ * status is public, anything that triggers work is not.
  *
- * POST /api/sync/all                                   — trigger a full scheduler run (non-blocking) — requires auth
- * POST /api/sync/provider/:provider                    — trigger all configs for one provider — requires auth
- * POST /api/sync/provider/:provider/company/:company   — trigger a single config — requires auth
+ * POST /api/sync/all                                   — trigger a full scheduler run (non-blocking) — owner only
+ * POST /api/sync/provider/:provider                    — trigger all configs for one provider — owner only
+ * POST /api/sync/provider/:provider/company/:company   — trigger a single config — owner only
  * POST /api/sync/cron                                  — external scheduled trigger — x-cron-secret, NOT Clerk
  *                                                        (also reclassifies relevance and generates notifications
  *                                                         once the sync finishes — see below)
- * GET  /api/sync/verify                                — live HTTP checks against every ATS API — requires auth
+ * GET  /api/sync/verify                                — live HTTP checks against every ATS API — owner only
  * GET  /api/sync/status                                — latest sync logs + scheduler state (public, read only)
  *
  * These routes are deliberately absent from `lib/api-spec/openapi.yaml`. The
@@ -27,7 +27,7 @@ import { schedulerService } from "../providers/scheduler";
 import { metrics } from "../providers/metrics";
 import { getEnabledConfigs } from "../providers/config";
 import { runVerification } from "../providers/verify";
-import { requireAuth } from "../middlewares/requireAuth";
+import { requireOwner } from "../middlewares/requireOwner";
 import { verifyCronSecret } from "../lib/cron-auth";
 import { currentSchemaStatus } from "../lib/schema-check";
 import { backfillRelevance } from "../relevance/backfill-relevance";
@@ -72,7 +72,7 @@ router.get("/sync/status", async (_req, res) => {
 // ─── POST /api/sync/all ───────────────────────────────────────────────────────
 // Fire and forget — triggers a full scheduler pass.
 
-router.post("/sync/all", requireAuth, (req, res) => {
+router.post("/sync/all", requireOwner, (req, res) => {
   const enabled = getEnabledConfigs();
 
   if (enabled.length === 0) {
@@ -218,7 +218,7 @@ router.post("/sync/cron", async (req, res) => {
 // ─── POST /api/sync/provider/:provider ───────────────────────────────────────
 // Trigger all enabled configs for a specific provider.
 
-router.post("/sync/provider/:provider", requireAuth, async (req, res) => {
+router.post("/sync/provider/:provider", requireOwner, async (req, res) => {
   const providerName = req.params["provider"] as string;
 
   if (!providerRegistry.has(providerName)) {
@@ -276,7 +276,7 @@ router.post("/sync/provider/:provider", requireAuth, async (req, res) => {
 
 router.post(
   "/sync/provider/:provider/company/:company",
-  requireAuth,
+  requireOwner,
   async (req, res) => {
     const providerName = req.params["provider"] as string;
     const companySlug = req.params["company"] as string;
@@ -314,7 +314,7 @@ router.post(
 
 // Kept as a stable alias for POST /api/admin/verify-providers (routes/admin.ts),
 // which is the canonical Phase 5.3 entry point. Both return the same payload.
-router.get("/sync/verify", requireAuth, async (_req, res) => {
+router.get("/sync/verify", requireOwner, async (_req, res) => {
   try {
     const { results, summary } = await runVerification();
     res.json({ summary, results });
