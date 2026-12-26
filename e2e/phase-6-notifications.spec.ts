@@ -435,6 +435,32 @@ test.describe("Phase 6.2 — the notification bell", () => {
     }
   });
 
+  test("a job alert is made from the filters, survives a reload, and can be removed", async ({
+    appPage: page,
+  }) => {
+    await page.goto("/jobs");
+    await expect(page.getByTestId("job-card").first()).toBeVisible();
+    await page.getByLabel("Search jobs").fill("engineer");
+    const button = page.getByTestId("job-alerts");
+    await button.click();
+    await expect(page.getByText(/Fresher roles for engineer/)).toBeVisible();
+    await page.getByRole("button", { name: "Alert me about new ones" }).click();
+    await expect(button).toHaveText("Alert on");
+
+    await page.reload();
+    await expect(button).toHaveText("Alert me");
+    await button.click();
+    await page
+      .getByRole("button", { name: /^Fresher roles for engineer/ })
+      .click();
+    await expect(page.getByLabel("Search jobs")).toHaveValue("engineer");
+    await expect(button).toHaveText("Alert on");
+
+    await button.click();
+    await page.getByRole("button", { name: /^Remove alert/ }).click();
+    await expect(button).toHaveText("Alert me");
+  });
+
   test("the bell is on every signed-in page", async ({ appPage: page }) => {
     for (const path of ["/dashboard", "/jobs", "/applications", "/profile"]) {
       await page.goto(path);
