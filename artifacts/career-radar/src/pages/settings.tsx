@@ -27,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { YourDataCard } from "@/components/settings/your-data-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -86,11 +85,9 @@ function QueuePreferencesCard() {
 }
 
 const settingsSchema = z.object({
-  emailNotifications: z.boolean(),
-  deadlineAlertDays: z.coerce.number().min(1).max(30),
   dailyApplicationTarget: z.coerce.number().min(1).max(100),
-  theme: z.enum(["light", "dark", "system"]),
-  timezone: z.string().min(1),
+  // The server refuses a name it does not know; see isTimeZone there.
+  timezone: z.string().trim().min(1, "Enter a time zone, like Asia/Kolkata."),
 });
 
 type SettingsFormValues = z.infer<typeof settingsSchema>;
@@ -108,10 +105,7 @@ export function SettingsPage() {
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsSchema),
     defaultValues: {
-      emailNotifications: true,
-      deadlineAlertDays: 3,
       dailyApplicationTarget: 10,
-      theme: "light",
       timezone: "Asia/Kolkata",
     },
   });
@@ -119,10 +113,7 @@ export function SettingsPage() {
   useEffect(() => {
     if (settings) {
       form.reset({
-        emailNotifications: settings.emailNotifications,
-        deadlineAlertDays: settings.deadlineAlertDays || 3,
         dailyApplicationTarget: settings.dailyApplicationTarget || 10,
-        theme: (settings.theme as "light" | "dark" | "system") || "light",
         timezone: settings.timezone || "Asia/Kolkata",
       });
     }
@@ -130,15 +121,7 @@ export function SettingsPage() {
 
   const onSubmit = (data: SettingsFormValues) => {
     updateSettings.mutate(
-      {
-        data: {
-          emailNotifications: data.emailNotifications,
-          deadlineAlertDays: data.deadlineAlertDays,
-          dailyApplicationTarget: data.dailyApplicationTarget,
-          theme: theme as "light" | "dark" | "system",
-          timezone: data.timezone,
-        },
-      },
+      { data },
       {
         onSuccess: () => {
           toast.success("Settings updated successfully");
@@ -146,6 +129,12 @@ export function SettingsPage() {
         },
         onError: (err) => {
           if (isDemoReadOnly(err)) return;
+          if (err.status === 400) {
+            form.setError("timezone", {
+              message: "Not a time zone we know. Try a name like Asia/Kolkata.",
+            });
+            return;
+          }
           toast.error("Failed to update settings", {
             description:
               err instanceof Error ? err.message : "Unknown error occurred",
@@ -205,8 +194,7 @@ export function SettingsPage() {
           Settings
         </h1>
         <p className="max-w-[62ch] text-[15px] leading-relaxed text-muted-foreground text-pretty">
-          Appearance, alerts, your daily target, and what Today’s ten puts
-          first.
+          Appearance, your daily target, and what Today’s ten puts first.
         </p>
       </div>
 
@@ -249,47 +237,15 @@ export function SettingsPage() {
                   </Select>
                 </div>
 
-                <FormField
-                  control={form.control}
-                  name="emailNotifications"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                      <div className="space-y-0.5">
-                        <FormLabel className="text-base">
-                          Email notifications
-                        </FormLabel>
-                        <FormDescription>
-                          Receive emails about upcoming deadlines.
-                        </FormDescription>
-                      </div>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="deadlineAlertDays"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col justify-between rounded-lg border p-4 sm:flex-row sm:items-center">
-                      <div className="space-y-0.5">
-                        <FormLabel className="text-base">Alert days</FormLabel>
-                        <FormDescription>
-                          Days before a deadline to alert you.
-                        </FormDescription>
-                      </div>
-                      <FormControl className="mt-2 sm:mt-0 w-[180px]">
-                        <Input type="number" min={1} max={30} {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className="space-y-1.5 rounded-lg border p-4">
+                  <p className="text-base font-medium leading-none">
+                    Deadline reminders
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    In the bell at the top, three days and one day before a job
+                    you saved closes. CareerRadar does not send email.
+                  </p>
+                </div>
 
                 <FormField
                   control={form.control}
@@ -325,9 +281,10 @@ export function SettingsPage() {
                   render={({ field }) => (
                     <FormItem className="flex flex-col justify-between rounded-lg border p-4 sm:flex-row sm:items-center">
                       <div className="space-y-0.5">
-                        <FormLabel className="text-base">Timezone</FormLabel>
+                        <FormLabel className="text-base">Time zone</FormLabel>
                         <FormDescription>
-                          Timezone for your deadlines.
+                          When your day starts, for today&apos;s count and
+                          streak.
                         </FormDescription>
                       </div>
                       <FormControl className="mt-2 sm:mt-0 w-[180px]">

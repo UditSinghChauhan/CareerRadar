@@ -6,6 +6,7 @@ import {
   type AuthenticatedRequest,
 } from "../middlewares/requireAuth";
 import { UpdateSettingsBody } from "@workspace/api-zod";
+import { isTimeZone } from "../lib/time-zone";
 
 const router = Router();
 
@@ -44,6 +45,11 @@ router.put("/settings", requireAuth, async (req, res) => {
     res
       .status(400)
       .json({ error: "Invalid input", details: parsed.error.issues });
+    return;
+  }
+  const { timezone } = parsed.data;
+  if (timezone !== undefined && !isTimeZone(timezone)) {
+    res.status(400).json({ error: `"${timezone}" is not a time zone name` });
     return;
   }
 
