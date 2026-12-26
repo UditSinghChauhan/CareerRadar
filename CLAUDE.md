@@ -4,7 +4,7 @@ Personal placement OS for an Indian CS student. Live: https://careerradar-34ec.o
 Quality bar: the `saas-quality-standard` skill. Visual source of truth once approved: DESIGN.md.
 
 ## Stack
-- pnpm workspace. Frontend: `artifacts/career-radar` (React 18, Vite, Wouter, TanStack Query, Radix/shadcn, Tailwind v4).
+- pnpm workspace. Frontend: `artifacts/career-radar` (React 19, Vite, Wouter, TanStack Query, Radix/shadcn, Tailwind v4).
 - Backend: `artifacts/api-server` (Express 5, Node 22, TypeScript 5.9).
 - Database: PostgreSQL 16 with Drizzle. Never Prisma.
 - Auth: Clerk session cookies. No bearer tokens in browser code.
@@ -15,7 +15,7 @@ Quality bar: the `saas-quality-standard` skill. Visual source of truth once appr
 2. `pnpm run typecheck:libs`: always first. A stale .tsbuildinfo causes phantom errors.
 3. `pnpm run typecheck`
 4. `pnpm run lint`
-5. `pnpm run test`: api-server 963 tests, career-radar 87 tests.
+5. `pnpm run test`: api-server and career-radar, one package at a time.
 6. `pnpm run build`
 7. `pnpm run test:e2e`: needs a local Postgres and Clerk dev keys. Not runnable on a bare environment.
 
