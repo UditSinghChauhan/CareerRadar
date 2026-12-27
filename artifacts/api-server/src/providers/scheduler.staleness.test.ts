@@ -35,6 +35,12 @@ vi.mock("./staleness", () => ({
   getMaxAgeDays: vi.fn().mockReturnValue(45),
 }));
 
+vi.mock("./stored-rows", () => ({
+  repairStoredRows: vi
+    .fn()
+    .mockResolvedValue({ closed: 0, relabelled: 0, blanked: 0 }),
+}));
+
 vi.mock("./config", () => ({ getEnabledConfigs: vi.fn() }));
 
 vi.mock("./registry", () => ({

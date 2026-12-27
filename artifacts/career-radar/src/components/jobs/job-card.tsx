@@ -28,6 +28,7 @@ import {
   URGENCY_TEXT,
   type DeadlineUrgency,
 } from "@/lib/deadline";
+import { compensationLabel } from "@/lib/compensation";
 import { SOURCE_LABELS } from "@/lib/sources";
 
 interface JobCardProps {
@@ -79,23 +80,6 @@ function formatRelativeTime(iso: string | null | undefined): string {
   } catch {
     return "";
   }
-}
-
-function formatCompensation(job: Job): string | null {
-  if (job.jobType === "internship") {
-    if (job.stipend) {
-      return `₹${job.stipend.toLocaleString("en-IN")}/mo`;
-    }
-    return null;
-  }
-  const min = job.salaryMin;
-  const max = job.salaryMax;
-  if (min && max) {
-    return `₹${(min / 100000).toFixed(0)}L – ₹${(max / 100000).toFixed(0)}L PA`;
-  }
-  if (max) return `Up to ₹${(max / 100000).toFixed(0)}L PA`;
-  if (min) return `₹${(min / 100000).toFixed(0)}L+ PA`;
-  return null;
 }
 
 /** The card's deadline line, counted as everywhere else (lib/deadline.ts). */
@@ -192,7 +176,7 @@ function JobCardImpl({
   const logoUrl = company?.logoUrl;
   const showLogo = logoUrl && !imgError;
 
-  const compensation = formatCompensation(job);
+  const compensation = compensationLabel(job);
   const deadline = parseDeadline(job.deadline);
   const jobIsNewToday = isNewToday(job.createdAt);
   const platform = job.sourcePlatform ?? null;

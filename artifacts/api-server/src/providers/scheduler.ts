@@ -16,7 +16,8 @@
  *     6. Record metrics
  *
  * After every config has run, two global sweeps close aggregator jobs past
- * SYNC_MAX_AGE_DAYS and any job whose stated deadline has passed.
+ * SYNC_MAX_AGE_DAYS and any job whose stated deadline has passed, and rows
+ * stored before today's ingest rules are brought in line (stored-rows.ts).
  *
  * Concurrency: configs run sequentially by default to be polite to upstream
  * APIs. Set PROVIDER_CONCURRENCY > 1 to parallelize (careful — rate limits).
@@ -44,6 +45,7 @@ import {
   closeUnseenJobs,
   getMaxAgeDays,
 } from "./staleness";
+import { repairStoredRows } from "./stored-rows";
 import {
   ProviderSkippedError,
   type FetchResult,
@@ -538,6 +540,16 @@ export class SchedulerService {
       logger.error(
         { err },
         "Expired-deadline sweep failed — ingestion results are unaffected",
+      );
+    }
+
+    try {
+      const repair = await repairStoredRows();
+      totalClosed += repair.closed;
+    } catch (err) {
+      logger.error(
+        { err },
+        "Stored-row repair failed — ingestion results are unaffected",
       );
     }
 

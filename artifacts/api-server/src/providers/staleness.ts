@@ -115,7 +115,7 @@ function noop(skipped: SweepSkipReason): SweepResult {
  * re-selects nothing because the first pass already moved the rows out of the
  * `active` set.
  */
-async function closeJobsByIds(ids: string[]): Promise<string[]> {
+export async function closeJobsByIds(ids: string[]): Promise<string[]> {
   const closed: string[] = [];
   for (let i = 0; i < ids.length; i += CLOSE_BATCH_SIZE) {
     const batch = ids.slice(i, i + CLOSE_BATCH_SIZE);
