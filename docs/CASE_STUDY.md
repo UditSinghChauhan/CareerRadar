@@ -9,7 +9,7 @@ This file lives in the repository only. It replaces the `/design-notes` page, wh
 | Role | Product design, frontend and backend, solo |
 | Timeline | July to November 2026 (first commit 2026-07-07) |
 | Stack | React 19, Vite, Express 5, PostgreSQL with Drizzle, Clerk, framer-motion |
-| Links | [Live app](https://careerradar-34ec.onrender.com) · [Source](https://github.com/UditSinghChauhan/CareerRadar) |
+| Links | [Live app](https://udit-singh.vercel.app/demo/careerradar) · [Source](https://github.com/UditSinghChauhan/CareerRadar) |
 
 ## Problem and users
 

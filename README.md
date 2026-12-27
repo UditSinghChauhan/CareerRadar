@@ -12,8 +12,8 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Drizzle](https://img.shields.io/badge/Drizzle-ORM-C5F74F?logo=drizzle&logoColor=black)
 
-[**Live app**](https://careerradar-34ec.onrender.com/) ·
-[**Try the read-only demo**](https://careerradar-34ec.onrender.com/demo) ·
+[**Live app**](https://udit-singh.vercel.app/demo/careerradar) ·
+[**Try the read-only demo**](https://udit-singh.vercel.app/demo/careerradar-demo) ·
 [**Walkthrough video**](docs/showcase/walkthrough.mp4) ·
 [**Run it locally**](#run-it-locally)
 
