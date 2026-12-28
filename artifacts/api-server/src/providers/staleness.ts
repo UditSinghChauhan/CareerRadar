@@ -7,11 +7,14 @@
  * for the one user this app serves means mornings spent clicking through to
  * expired postings.
  *
- * Three sweeps, each with a different notion of "dead":
+ * Four sweeps, each with a different notion of "dead":
  *
  *   closeUnseenJobs()            ATS providers return an authoritative, complete
  *                                listing per company. A job that was in yesterday's
  *                                listing and is absent from today's is closed.
+ *
+ *   closeRetiredBoardJobs()      A company moved to another ATS, so its old board
+ *                                can no longer say which jobs are open.
  *
  *   closeStaleAggregatorJobs()   RemoteOK / Remotive / Adzuna / JSearch /
  *                                Arbeitnow / Jobicy return paged, query-shaped,
@@ -34,8 +37,9 @@
  */
 
 import { and, eq, inArray, isNotNull, lt, or, isNull, sql } from "drizzle-orm";
-import { db, jobsTable } from "@workspace/db";
+import { companiesTable, db, jobsTable } from "@workspace/db";
 import { logger } from "../lib/logger";
+import { RETIRED_BOARDS } from "./config";
 
 /**
  * Platforms whose listings are NOT authoritative — they answer search queries
@@ -236,6 +240,49 @@ export async function closeUnseenJobs(
   if (candidates.length === 0) {
     return { closed: 0, closedIds: [], skipped: null };
   }
+
+  const closedIds = await closeJobsByIds(candidates.map((c) => c.id));
+  return { closed: closedIds.length, closedIds, skipped: null };
+}
+
+/**
+ * Close what a retired board had listed (RETIRED_BOARDS in config.ts).
+ *
+ * Only that board's own rows: the company's jobs from its new board, or from an
+ * aggregator, have another platform and stay open. A job a student captured is
+ * theirs, so it is left alone.
+ */
+export async function closeRetiredBoardJobs(
+  boards: ReadonlyArray<{
+    companySlug: string;
+    providerName: string;
+  }> = RETIRED_BOARDS,
+): Promise<SweepResult> {
+  if (boards.length === 0) return { closed: 0, closedIds: [], skipped: null };
+
+  const candidates = await db
+    .select({ id: jobsTable.id })
+    .from(jobsTable)
+    .innerJoin(companiesTable, eq(jobsTable.companyId, companiesTable.id))
+    .where(
+      and(
+        eq(jobsTable.status, "active"),
+        isNull(jobsTable.capturedBy),
+        or(
+          ...boards.map((b) =>
+            and(
+              eq(companiesTable.slug, b.companySlug),
+              eq(jobsTable.sourcePlatform, b.providerName),
+            ),
+          ),
+        ),
+      ),
+    );
+
+  logger.info(
+    { sweep: "retired-board", boards, toClose: candidates.length },
+    `Retired-board sweep closing ${candidates.length} job(s)`,
+  );
 
   const closedIds = await closeJobsByIds(candidates.map((c) => c.id));
   return { closed: closedIds.length, closedIds, skipped: null };

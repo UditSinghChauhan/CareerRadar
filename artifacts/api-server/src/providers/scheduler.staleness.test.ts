@@ -30,6 +30,7 @@ vi.mock("./deduplication", () => ({
 
 vi.mock("./staleness", () => ({
   closeUnseenJobs: vi.fn(),
+  closeRetiredBoardJobs: vi.fn(),
   closeStaleAggregatorJobs: vi.fn(),
   closeExpiredDeadlineJobs: vi.fn(),
   getMaxAgeDays: vi.fn().mockReturnValue(45),
@@ -45,6 +46,7 @@ import { jobNormalizer } from "./normalizer";
 import { deduplicationService } from "./deduplication";
 import {
   closeExpiredDeadlineJobs,
+  closeRetiredBoardJobs,
   closeStaleAggregatorJobs,
   closeUnseenJobs,
 } from "./staleness";
@@ -70,6 +72,7 @@ describe("scheduler — staleness sweep wiring", () => {
   const mockNormalize = vi.mocked(jobNormalizer.normalize);
   const mockUpsert = vi.mocked(deduplicationService.upsertBatch);
   const mockCloseUnseen = vi.mocked(closeUnseenJobs);
+  const mockCloseRetired = vi.mocked(closeRetiredBoardJobs);
   const mockCloseAggregator = vi.mocked(closeStaleAggregatorJobs);
   const mockCloseDeadline = vi.mocked(closeExpiredDeadlineJobs);
 
@@ -77,6 +80,7 @@ describe("scheduler — staleness sweep wiring", () => {
     vi.clearAllMocks();
     mockConfigs.mockReturnValue([CONFIG]);
     mockCloseUnseen.mockResolvedValue(noSweep);
+    mockCloseRetired.mockResolvedValue(noSweep);
     mockCloseAggregator.mockResolvedValue(noSweep);
     mockCloseDeadline.mockResolvedValue(noSweep);
     vi.mocked(jobNormalizer.warmUp).mockResolvedValue(undefined);
@@ -138,9 +142,14 @@ describe("scheduler — staleness sweep wiring", () => {
     expect(mockUpsert.mock.calls[0][1]).toEqual({ seenAt: args.runStartedAt });
   });
 
-  it("runs both global sweeps once per run and counts what they closed", async () => {
+  it("runs every global sweep once per run and counts what they closed", async () => {
     mockGet.mockReturnValue(providerReturning([]) as never);
     mockUpsert.mockResolvedValue([]);
+    mockCloseRetired.mockResolvedValue({
+      closed: 5,
+      closedIds: [],
+      skipped: null,
+    });
     mockCloseAggregator.mockResolvedValue({
       closed: 7,
       closedIds: [],
@@ -154,9 +163,10 @@ describe("scheduler — staleness sweep wiring", () => {
 
     const result = await new SchedulerService().runAll();
 
+    expect(mockCloseRetired).toHaveBeenCalledTimes(1);
     expect(mockCloseAggregator).toHaveBeenCalledTimes(1);
     expect(mockCloseDeadline).toHaveBeenCalledTimes(1);
-    expect(result.totalClosed).toBe(10);
+    expect(result.totalClosed).toBe(15);
   });
 
   it("survives a global sweep that throws, without losing the ingestion result", async () => {

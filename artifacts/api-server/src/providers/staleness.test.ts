@@ -26,6 +26,7 @@ import {
   DEFAULT_MAX_AGE_DAYS,
   closeAggregatorJobsOlderThan,
   closeExpiredDeadlineJobs,
+  closeRetiredBoardJobs,
   closeStaleAggregatorJobs,
   closeUnseenJobs,
   getMaxAgeDays,
@@ -97,6 +98,44 @@ describe("staleness sweeps", () => {
       companySlug: "acme",
     });
   }
+
+  describe("closeRetiredBoardJobs", () => {
+    const RETIRED = [{ companySlug: "acme", providerName: "greenhouse" }];
+
+    it("closes what the old board listed, and nothing else", async () => {
+      await db.insert(jobsTable).values([
+        providerJob(1),
+        // Same company, listed by the board it moved to.
+        providerJob(2, {
+          sourcePlatform: "ashby",
+          sourceUrl: "https://ashby.test/acme/2",
+        }),
+        // Another company still on the old system.
+        providerJob(3, {
+          companyId: otherId,
+          sourceUrl: "https://boards.test/other/3",
+        }),
+        // A student's own capture.
+        providerJob(4, { capturedBy: "user_1" }),
+      ]);
+
+      expect((await closeRetiredBoardJobs(RETIRED)).closed).toBe(1);
+      expect((await rows()).map((r) => r.status)).toEqual([
+        "closed",
+        "active",
+        "active",
+        "active",
+      ]);
+    });
+
+    it("closes nothing the second time, or when no board is retired", async () => {
+      await db.insert(jobsTable).values([providerJob(1)]);
+
+      expect((await closeRetiredBoardJobs([])).closed).toBe(0);
+      expect((await closeRetiredBoardJobs(RETIRED)).closed).toBe(1);
+      expect((await closeRetiredBoardJobs(RETIRED)).closed).toBe(0);
+    });
+  });
 
   async function rows() {
     return db

@@ -124,9 +124,9 @@ export const COMPANY_CATALOG: CatalogEntry[] = [
   {
     slug: "postman",
     name: "Postman",
-    provider: "greenhouse",
+    provider: "workday",
     providerId: "postman",
-    careerUrl: "https://boards.greenhouse.io/postman",
+    careerUrl: "https://www.postman.com/company/careers/open-positions/",
     industry: "Developer Tools",
     hiringCategory: "both",
     expectedRoles: [
@@ -137,8 +137,8 @@ export const COMPANY_CATALOG: CatalogEntry[] = [
     ],
     country: "India",
     isActive: true,
-    verificationStatus: "verified",
-    note: "VERIFIED 2025-06-27: 120 live jobs on boards-api.greenhouse.io/postman. Bengaluru HQ.",
+    verificationStatus: "disabled",
+    note: "Moved from Greenhouse to Workday in 2026 (postman.wd108.myworkdayjobs.com/careers), which has no public API. Bengaluru office.",
   },
   {
     slug: "browserstack",
@@ -162,9 +162,9 @@ export const COMPANY_CATALOG: CatalogEntry[] = [
   {
     slug: "thoughtworks",
     name: "ThoughtWorks",
-    provider: "greenhouse",
+    provider: "ashby",
     providerId: "thoughtworks",
-    careerUrl: "https://boards.greenhouse.io/thoughtworks",
+    careerUrl: "https://jobs.ashbyhq.com/thoughtworks",
     industry: "Consulting",
     hiringCategory: "both",
     expectedRoles: [
@@ -176,7 +176,7 @@ export const COMPANY_CATALOG: CatalogEntry[] = [
     country: "India",
     isActive: true,
     verificationStatus: "verified",
-    note: "VERIFIED 2025-06-27: 77 live jobs on boards-api.greenhouse.io/thoughtworks. Offices in Chennai, Bengaluru, Pune, Hyderabad.",
+    note: "Moved from Greenhouse to Ashby in 2026: 45 live jobs on jobs.ashbyhq.com/thoughtworks on 2026-12-28. Offices in Chennai, Bengaluru, Pune, Hyderabad.",
   },
   {
     slug: "freshworks",

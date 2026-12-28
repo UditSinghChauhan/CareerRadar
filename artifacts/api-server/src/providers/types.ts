@@ -178,7 +178,7 @@ export interface SchedulerRunResult {
   totalInserted: number;
   totalUpdated: number;
   totalSkipped: number;
-  /** Jobs closed across all three staleness sweeps during this run. */
+  /** Jobs closed across all staleness sweeps during this run. */
   totalClosed: number;
   errors: number;
 }
