@@ -762,6 +762,12 @@ describe("classifyJob — software roles rank above everything else", () => {
     "Jr Operation Executive", // 80
     "Jr Technical Trainer (Full Stack)", // 95
     "Graduate Mechanical Engineer",
+    // In the demo's ten daily picks, 2026-12-28.
+    "RTW Intern - Non - Technology", // 100
+    "Technology Risk - Intern", // 100
+    "Business Analyst Trainee - 2027", // 100
+    "Design Intern", // 95
+    "AI Native Experience Design Intern", // 100
   ])("%s stays listed, below any software role", (title) => {
     const r = best(title);
     expect(r.isFresherEligible).toBe(true);
@@ -809,6 +815,12 @@ describe("classifyJob — software roles rank above everything else", () => {
     "Graduate Engineer Trainee",
     "Software Engineer Intern, Customer Support Tools",
     "Shopify Developer Intern",
+    // No role noun, but software all the same.
+    "Web Development Intern",
+    "Cybersecurity Intern",
+    "MERN Stack Intern",
+    "Salesforce Trainee",
+    "Intern, Robotics",
   ])("%s keeps its full score", (title) => {
     expect(best(title).score).toBe(100);
   });
