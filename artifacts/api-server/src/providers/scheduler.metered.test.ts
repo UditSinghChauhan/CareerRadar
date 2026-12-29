@@ -31,6 +31,7 @@ vi.mock("./config", () => ({
       providerId: "google-jobs-india",
     },
   ],
+  RETIRED_BOARDS: [],
 }));
 
 import { db, jobsTable, providerSyncLogsTable } from "@workspace/db";

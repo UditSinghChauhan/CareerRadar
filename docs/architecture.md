@@ -51,7 +51,7 @@ the scheduler's interval: **Adzuna** (250 requests/day) and **JSearch**
 measures from the last logged run.
 
 Retries live in `providers/retry.ts`. Failures are recorded, never thrown past
-the scheduler — one dead provider must not stop the other 46 configs.
+the scheduler — one dead provider must not stop the other 45 configs.
 
 ## 2. Normalizer — `providers/normalizer.ts`
 
@@ -139,11 +139,12 @@ Before this existed, nothing ever closed a job: the normalizer hardcodes
 `status: "active"` and dedup only inserts and updates. The table was 2,105
 active out of 2,105 total — every expired posting still on the dashboard.
 
-Three sweeps, three different meanings of "dead":
+Four sweeps, four different meanings of "dead":
 
 | Sweep | Applies to | Rule |
 | --- | --- | --- |
 | `closeUnseenJobs` | ATS platforms only | In yesterday's listing, absent from today's → closed |
+| `closeRetiredBoardJobs` | Boards in `RETIRED_BOARDS` | The company moved to another ATS, so the old board can never again say what is open |
 | `closeStaleAggregatorJobs` | Aggregator platforms | Absence proves nothing; fall back to an age cutoff (`SYNC_MAX_AGE_DAYS`, default 45) |
 | `closeExpiredDeadlineJobs` | Any platform | The posting stated a deadline and it has passed |
 
@@ -205,8 +206,8 @@ The day-seeded rotation between `priority DESC` and `posted_date DESC, id` is
 
 ## What drives the pipeline
 
-`providers/scheduler.ts` walks all 47 enabled configs, sequentially by default
-(`PROVIDER_CONCURRENCY` to parallelise), then runs the two global sweeps.
+`providers/scheduler.ts` walks all 46 enabled configs, sequentially by default
+(`PROVIDER_CONCURRENCY` to parallelise), then runs the three global sweeps.
 
 In production **nothing on the host triggers it**. Render's free tier has no
 cron and no background workers, and a free web service spins down after 15

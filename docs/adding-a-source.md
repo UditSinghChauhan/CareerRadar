@@ -6,7 +6,7 @@ This guide explains how to onboard a new company's job feed into CareerRadar wit
 
 ## How sources work
 
-Each **source** is one `(company, provider)` pair — e.g. Postman on Greenhouse, or Meesho on Lever. The system has two config files that together define every source:
+Each **source** is one `(company, provider)` pair — e.g. Thoughtworks on Ashby, or Meesho on Lever. The system has two config files that together define every source:
 
 | File | Purpose |
 |---|---|
@@ -182,7 +182,7 @@ A successful result looks like:
 | `status: "failing"` | Last sync returned an error | Check `lastError` field; re-verify endpoint with `curl` |
 | Jobs fetched but `jobsInDb: 0` | Company slug not in DB | Complete Step 5 |
 | `WARN: Skipping job — companySlug not found in DB` | Same as above | Complete Step 5 |
-| `status: "broken"` | Endpoint returns 404 | Company may have migrated ATS; re-check careers page |
+| `status: "broken"` | Endpoint returns 404 | Company may have migrated ATS; re-check careers page. If it has, move its config and add the old board to `RETIRED_BOARDS` in `config.ts`, so its old jobs close |
 | `status: "auth-required"` | Endpoint returns 401 | Provider requires auth; wait for public API or skip |
 | Endpoint works but `total: 0` | No open roles right now | Set `enabled: false`; re-enable when hiring |
 

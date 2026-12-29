@@ -19,6 +19,8 @@
  * SYNC_MAX_AGE_DAYS and any job whose stated deadline has passed, and rows
  * stored before today's ingest rules are brought in line (stored-rows.ts).
  *
+ * Before those two, a third closes jobs from boards a company has left.
+ *
  * Concurrency: configs run sequentially by default to be polite to upstream
  * APIs. Set PROVIDER_CONCURRENCY > 1 to parallelize (careful — rate limits).
  *
@@ -41,6 +43,7 @@ import { deduplicationService } from "./deduplication";
 import { metrics } from "./metrics";
 import {
   closeExpiredDeadlineJobs,
+  closeRetiredBoardJobs,
   closeStaleAggregatorJobs,
   closeUnseenJobs,
   getMaxAgeDays,
@@ -521,6 +524,16 @@ export class SchedulerService {
     // read only our own columns (postedDate, deadline), so an upstream outage
     // cannot make them close the wrong thing. A failure here must not fail the
     // ingestion run that already succeeded, so each is caught separately.
+    try {
+      const retiredSweep = await closeRetiredBoardJobs();
+      totalClosed += retiredSweep.closed;
+    } catch (err) {
+      logger.error(
+        { err },
+        "Retired-board sweep failed — ingestion results are unaffected",
+      );
+    }
+
     try {
       const aggregatorSweep = await closeStaleAggregatorJobs({
         maxAgeDays: getMaxAgeDays(),

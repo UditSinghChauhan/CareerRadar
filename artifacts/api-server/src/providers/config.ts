@@ -50,17 +50,6 @@ const ALL_CONFIGS: EnabledConfig[] = [
   // ═══════════════════════════════════════════════════════════════════════════
 
   {
-    // VERIFIED 2025-06-27: 120 jobs returned. REVERIFIED 2026-07-10: 119 jobs.
-    // filterCountry: "India" — Postman is US-HQ'd, most roles are US/global.
-    // We keep only Bengaluru + Remote roles to avoid flooding with US noise.
-    companySlug: "postman",
-    providerName: "greenhouse",
-    providerId: "postman",
-    enabled: true,
-    extra: { filterCountry: "India" },
-    note: "Verified 2026-07-10 — 119 jobs live. filterCountry=India to surface Bengaluru + Remote roles only.",
-  },
-  {
     // VERIFIED 2025-06-27: 105 jobs. REVERIFIED 2026-07-10: 97 jobs.
     // filterCountry: "India" — Rubrik is US-HQ'd. Keep Bengaluru + Remote only.
     companySlug: "rubrik",
@@ -70,17 +59,6 @@ const ALL_CONFIGS: EnabledConfig[] = [
     extra: { filterCountry: "India" },
     note: "Verified 2026-07-10 — 97 jobs live. filterCountry=India — Bengaluru engineering center.",
   },
-  {
-    // VERIFIED 2025-06-27: 77 jobs. REVERIFIED 2026-07-10: 62 jobs.
-    // filterCountry: "India" — ThoughtWorks posts heavily to US/UK. Keep India.
-    companySlug: "thoughtworks",
-    providerName: "greenhouse",
-    providerId: "thoughtworks",
-    enabled: true,
-    extra: { filterCountry: "India" },
-    note: "Verified 2026-07-10 — 62 jobs live. filterCountry=India. Offices in Chennai, Bengaluru, Pune, Hyderabad.",
-  },
-
   {
     // REGRESSED 2026-09-14: the board that served 53 Bengaluru jobs in July now
     // 404s. Also 404 on Lever and Ashby, and SmartRecruiters cannot confirm
@@ -654,6 +632,17 @@ const ALL_CONFIGS: EnabledConfig[] = [
     note: "VERIFIED 2026-09-14 — 11 total postings, 5 India after filterCountry. Data-privacy vault, Bengaluru engineering.",
   },
 
+  {
+    // MOVED from Greenhouse by 2026-12-26. Seen on jobs.ashbyhq.com/thoughtworks
+    // on 2026-12-28: 45 postings, 1 of them in India.
+    companySlug: "thoughtworks",
+    providerName: "ashby",
+    providerId: "thoughtworks",
+    enabled: true,
+    extra: { filterCountry: "India" },
+    note: "Moved from Greenhouse to Ashby. 2026-12-28: 45 postings on jobs.ashbyhq.com/thoughtworks, 1 in India.",
+  },
+
   // ─── Boards that are LIVE but yield nothing for an India-based applicant ────
   // Each of these answers 200 with real postings. They stay disabled because
   // every posting is scoped to a region this app's user cannot apply from, so
@@ -862,6 +851,16 @@ const ALL_CONFIGS: EnabledConfig[] = [
   // ═══════════════════════════════════════════════════════════════════════════
 
   {
+    // MOVED from Greenhouse by 2026-12-26. postman.com/company/careers links
+    // every opening to this Workday board, 51 of them on 2026-12-28.
+    companySlug: "postman",
+    providerName: "workday",
+    providerId: "postman",
+    enabled: false,
+    extra: { wd: "wd108", board: "careers", tenant: "postman" },
+    note: "Moved from Greenhouse to Workday (postman.wd108.myworkdayjobs.com/careers). Disabled like every Workday board: no public API.",
+  },
+  {
     companySlug: "atlassian",
     providerName: "workday",
     providerId: "atlassian",
@@ -954,6 +953,22 @@ const ALL_CONFIGS: EnabledConfig[] = [
     extra: { remoteOnly: true },
     note: "Endpoint HEALTHY 2026-09-14 — HTTP 200, 250 postings/page — but 0 India matches and all 9 remote roles were Germany-based and German-language. Disabled as noise, not as breakage. Re-measure before enabling.",
   },
+];
+
+/**
+ * Boards a company has left for another system, checked by hand.
+ *
+ * Nothing else can close the jobs they had listed: the last-seen sweep needs a
+ * successful fetch, and a board that is gone never gives one, so students would
+ * keep opening dead links. `closeRetiredBoardJobs` closes these. List a board
+ * here only once the company's own careers page points somewhere else, never
+ * because it answered 404 once.
+ */
+export const RETIRED_BOARDS: ReadonlyArray<
+  Pick<CompanyProviderConfig, "companySlug" | "providerName">
+> = [
+  { companySlug: "postman", providerName: "greenhouse" },
+  { companySlug: "thoughtworks", providerName: "greenhouse" },
 ];
 
 /** Returns only enabled configurations. */
