@@ -71,3 +71,20 @@ describe("the pay line", () => {
     expect(screen.getByText("Compensation not listed")).toBeInTheDocument();
   });
 });
+
+describe("the New today badge", () => {
+  const daysAgo = (n: number) =>
+    new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
+
+  it.each([
+    ["found today, posted yesterday", 0, 1, true],
+    ["found today, but open for months", 0, 90, false],
+    ["found last week", 7, 7, false],
+  ])("%s", (_case, found, posted, isNew) => {
+    show("greenhouse", {
+      createdAt: daysAgo(found),
+      postedDate: daysAgo(posted),
+    });
+    expect(screen.queryAllByText("New today")).toHaveLength(isNew ? 1 : 0);
+  });
+});

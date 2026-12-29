@@ -49,6 +49,7 @@ async function insertJob(overrides: {
   deadline?: Date | null;
   relevanceScore?: number;
   createdAt?: Date;
+  postedDate?: Date;
   status?: "active" | "closed";
 }): Promise<string> {
   const [job] = await db
@@ -62,7 +63,7 @@ async function insertJob(overrides: {
       deadline: overrides.deadline ?? null,
       relevanceScore: overrides.relevanceScore ?? null,
       isFresherEligible: true,
-      postedDate: new Date("2026-09-15T00:00:00.000Z"),
+      postedDate: overrides.postedDate ?? new Date("2026-09-15T00:00:00.000Z"),
       ...(overrides.createdAt ? { createdAt: overrides.createdAt } : {}),
     })
     .returning();
@@ -407,6 +408,25 @@ describe("notification generator", () => {
       expect(row.message).toBe("New match for Internships");
       expect(row.relatedJobId).toBe(jobId);
       expect(row.dedupeKey).toBe(`new_job:${jobId}`);
+    });
+
+    it("announces only fresh postings when a new company's whole board arrives", async () => {
+      await saveSearch();
+      const arrived = { relevanceScore: 90, createdAt: hoursFromNow(-1) };
+      await insertJob({
+        ...arrived,
+        title: "Open For Months",
+        postedDate: hoursFromNow(-90 * 24),
+      });
+      await insertJob({
+        ...arrived,
+        title: "Posted Last Week",
+        postedDate: hoursFromNow(-7 * 24),
+      });
+
+      await generateNotifications(NOW);
+
+      expect(await announced()).toEqual(["Posted Last Week"]);
     });
 
     it("stays silent about a job below the threshold", async () => {

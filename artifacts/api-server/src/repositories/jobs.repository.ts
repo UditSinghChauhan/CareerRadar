@@ -55,6 +55,12 @@ export interface JobFilters {
    * other caller.
    */
   createdAfter?: Date;
+  /**
+   * `posted_date >= <date>`, or no posted date at all. Used only by the
+   * notification generator: the first sync of a newly added company brings in
+   * postings that have been open for months, and those are not news.
+   */
+  postedAfter?: Date;
   // ── Phase 2.0 location filters. All server-side: the page fetches a bounded
   // window of rows, so anything filtered in the browser would silently miss
   // every match outside that window. ──
@@ -328,6 +334,14 @@ function buildConditions(filters: JobFilters) {
   }
   if (filters.createdAfter) {
     conditions.push(gt(jobsTable.createdAt, filters.createdAfter));
+  }
+  if (filters.postedAfter) {
+    conditions.push(
+      or(
+        isNull(jobsTable.postedDate),
+        gte(jobsTable.postedDate, filters.postedAfter),
+      ),
+    );
   }
   if (filters.isIndia !== undefined) {
     conditions.push(eq(jobsTable.isIndia, filters.isIndia));

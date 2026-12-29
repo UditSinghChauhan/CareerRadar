@@ -62,7 +62,8 @@ Turns a `ProviderJob` into an `InsertJob`, resolving the two foreign keys
 return postings from employers that were never seeded, so the normalizer
 auto-creates the `companies` row on demand — which is why every aggregator
 provider must set both `companySlug: slugify(employerName)` **and**
-`companyName: employerName` on every job. Concurrent lookups for the same new
+`companyName: employerName` on every job. A company's own board sends no name,
+so the row is named from `catalog.ts`. Concurrent lookups for the same new
 slug collapse onto a single insert via an in-flight promise map.
 
 The normalizer does not write jobs. It hands a plain object to stage 5.

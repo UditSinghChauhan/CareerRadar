@@ -18,6 +18,7 @@ import {
 import { logger } from "../lib/logger";
 import { normalizeLocation, toLocationColumns } from "../relevance/location";
 import { classifyJob, toRelevanceColumns } from "../relevance/classifier";
+import { catalogName } from "./catalog";
 import type { ProviderJob } from "./types";
 import { slugify } from "../lib/slugify";
 import {
@@ -59,18 +60,20 @@ export class JobNormalizer {
 
   /**
    * Resolve a company slug to a DB id, auto-creating the company row when
-   * it doesn't exist yet and a display name is available. Used by
-   * multi-company aggregator providers (RemoteOK, Remotive, Adzuna,
-   * JSearch) which pull jobs from employers not pre-seeded in the DB.
+   * it doesn't exist yet and a display name is available. Aggregators
+   * (RemoteOK, Remotive, Adzuna, JSearch) send the employer's name with each
+   * job. A company's own board sends none, so its name comes from the catalog.
+   * An existing row keeps the name it has.
    * Concurrent lookups for the same new slug collapse onto one insert.
    */
   private async resolveCompanyId(
     slug: string,
-    companyName?: string,
+    nameFromJob?: string,
   ): Promise<string | null> {
     const cached = this.companyCache.get(slug);
     if (cached) return cached;
 
+    const companyName = nameFromJob ?? catalogName(slug);
     if (!companyName) return null;
 
     const pending = this.pendingCompanyCreates.get(slug);
@@ -104,7 +107,7 @@ export class JobNormalizer {
       } catch (err) {
         logger.error(
           { err, slug, companyName },
-          "Failed to auto-create company for aggregator job",
+          "Failed to auto-create company",
         );
         return null;
       } finally {
@@ -119,8 +122,8 @@ export class JobNormalizer {
   /**
    * Normalize a ProviderJob into an InsertJob.
    * Returns null if the employer is a placeholder ("Test"), or if the company
-   * slug can't be resolved (unknown, and no companyName was provided to
-   * auto-create it).
+   * slug can't be resolved (unknown, and neither the job nor the catalog names
+   * it).
    */
   async normalize(raw: ProviderJob): Promise<NormalizedJob | null> {
     const job = cleanProviderText(raw);
@@ -139,7 +142,7 @@ export class JobNormalizer {
     if (!companyId) {
       logger.warn(
         { companySlug: job.companySlug, provider: job.sourceProvider },
-        "Skipping job — companySlug not found in DB and no companyName to auto-create it.",
+        "Skipping job — companySlug is not in the DB, and neither the job nor the catalog names it.",
       );
       return null;
     }
@@ -216,7 +219,7 @@ export class JobNormalizer {
  * Repair what aggregators hand us before it reaches the board (see
  * text-quality.ts). When the employer's name changes, the slug follows it,
  * so the job joins the right company row and never the broken one. Jobs
- * from pre-seeded companies carry no companyName and keep their slug.
+ * from a company's own board carry no companyName and keep their slug.
  */
 export function cleanProviderText(job: ProviderJob): ProviderJob {
   const cleaned: ProviderJob = {

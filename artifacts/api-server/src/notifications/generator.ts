@@ -43,6 +43,7 @@ import { notificationsRepository } from "../repositories/notifications.repositor
 import { savedSearchesRepository } from "../repositories/savedSearches.repository";
 import { findStudent } from "../relevance/student-score";
 import { jobsService } from "../services/jobs.service";
+import { FRESHNESS } from "../queue/priority";
 import { TERMINAL_STATUSES } from "../repositories/applications.repository";
 import {
   DEADLINE_BUCKETS,
@@ -302,6 +303,11 @@ async function newJobRows(
       ...saved,
       eligibleBatch: batch ?? undefined,
       createdAfter,
+      // Past the day Today's ten stops counting a posting as fresh, it isn't
+      // news, however recently it reached this database.
+      postedAfter: new Date(
+        now.getTime() - FRESHNESS.zeroDays * 24 * 60 * 60 * 1000,
+      ),
       minRelevanceScore: Math.max(
         minScore,
         Number(saved.minRelevanceScore) || 0,
