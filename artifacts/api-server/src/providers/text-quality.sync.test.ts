@@ -125,3 +125,38 @@ describe("ingest text cleanup", () => {
     });
   });
 });
+
+describe("ingest of postings that are not real or misstate pay", () => {
+  it("skips a placeholder employer and creates no company for it", async () => {
+    const job = await new JobNormalizer().normalize(
+      adzunaJob({
+        companySlug: "test",
+        companyName: "Test",
+        title: "Java Fresher Mail",
+      }),
+    );
+    expect(job).toBeNull();
+    expect(await db.select().from(companiesTable)).toEqual([]);
+  });
+
+  it("stores no salary when Adzuna's figure cannot be a year's pay", async () => {
+    const job = await new JobNormalizer().normalize(
+      adzunaJob({
+        companySlug: "site4placements",
+        companyName: "Site4Placements",
+        salaryMin: 6_000,
+        salaryMax: 840_000,
+      }),
+    );
+    expect(job).toMatchObject({ companyId: expect.any(String) });
+    expect(job?.salaryMin).toBeUndefined();
+    expect(job?.salaryMax).toBeUndefined();
+  });
+
+  it("keeps an annual salary as the advert gave it", async () => {
+    const job = await new JobNormalizer().normalize(
+      adzunaJob({ salaryMin: 360_000, salaryMax: 450_000 }),
+    );
+    expect(job).toMatchObject({ salaryMin: 360_000, salaryMax: 450_000 });
+  });
+});

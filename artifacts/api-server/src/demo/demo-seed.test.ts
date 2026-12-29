@@ -235,4 +235,10 @@ describe("readsClean", () => {
       readsClean({ title: "Intern", companyName: "Unknown Company" }),
     ).toBe(false);
   });
+
+  it("rejects a placeholder employer, which the demo once made a dream company", () => {
+    expect(
+      readsClean({ title: "Java Developer fresher", companyName: "Test" }),
+    ).toBe(false);
+  });
 });

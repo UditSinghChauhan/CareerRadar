@@ -13,9 +13,10 @@
  * - three bookmarks, which make three dream companies.
  *
  * Postings whose title or employer would not survive the ingest cleanup
- * (providers/text-quality.ts), or whose employer is unknown, are passed
- * over: rows stored before that cleanup existed stay in the jobs table
- * until their next sync, and the demo is the first thing a visitor sees.
+ * (providers/text-quality.ts), or whose employer is unknown or a
+ * placeholder, are passed over: rows stored before that cleanup existed stay
+ * in the jobs table until their next sync, and the demo is the first thing a
+ * visitor sees.
  *
  * It rebuilds the applications and bookmarks when the newest one is older
  * than REFRESH_AFTER_MS, so the dates stay recent and closed postings drop
@@ -37,6 +38,7 @@ import {
 import {
   cleanCompanyName,
   cleanText,
+  isPlaceholderCompany,
   UNKNOWN_COMPANY,
 } from "../providers/text-quality";
 import { studentScore } from "../relevance/student-score";
@@ -227,6 +229,7 @@ export function readsClean(job: {
   return (
     cleanText(job.title) === job.title &&
     job.companyName !== UNKNOWN_COMPANY &&
+    !isPlaceholderCompany(job.companyName) &&
     cleanCompanyName(job.companyName) === job.companyName
   );
 }

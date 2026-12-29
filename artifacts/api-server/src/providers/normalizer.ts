@@ -24,8 +24,10 @@ import {
   cleanCompanyName,
   cleanLongText,
   cleanText,
+  isPlaceholderCompany,
   UNKNOWN_COMPANY,
 } from "./text-quality";
+import { readableSalary } from "./salary";
 
 export type NormalizedJob = InsertJob;
 
@@ -116,11 +118,20 @@ export class JobNormalizer {
 
   /**
    * Normalize a ProviderJob into an InsertJob.
-   * Returns null if the company slug can't be resolved (unknown, and no
-   * companyName was provided to auto-create it).
+   * Returns null if the employer is a placeholder ("Test"), or if the company
+   * slug can't be resolved (unknown, and no companyName was provided to
+   * auto-create it).
    */
   async normalize(raw: ProviderJob): Promise<NormalizedJob | null> {
     const job = cleanProviderText(raw);
+    if (job.companyName && isPlaceholderCompany(job.companyName)) {
+      logger.info(
+        { companyName: job.companyName, provider: job.sourceProvider },
+        "Skipping job: the employer is a placeholder, not a company",
+      );
+      return null;
+    }
+
     const companyId = await this.resolveCompanyId(
       job.companySlug,
       job.companyName,
@@ -138,6 +149,7 @@ export class JobNormalizer {
 
     const workMode = job.workMode ?? "onsite";
     const jobType = job.jobType ?? "full_time";
+    const currency = job.currency ?? "INR";
 
     // Phase 2.0: the six normalised location columns, derived here at write
     // time. `job.country` is the value THIS provider emitted for THIS job,
@@ -188,10 +200,9 @@ export class JobNormalizer {
       sourcePlatform: job.sourceProvider,
       postedDate,
       deadline: job.deadline,
-      salaryMin: job.salaryMin,
-      salaryMax: job.salaryMax,
+      ...readableSalary(job, currency),
       stipend: job.stipend,
-      currency: job.currency ?? "INR",
+      currency,
       eligibleBatch: job.eligibleBatch ?? [],
       eligibleBranches: job.eligibleBranches ?? [],
       requiredSkills: job.requiredSkills ?? [],

@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MapPin, Clock, ExternalLink } from "lucide-react";
 import { formatDistanceToNow, parseISO } from "date-fns";
 import { CompanyMark } from "@/components/company-mark";
+import { compensationLabel } from "@/lib/compensation";
 import { deadlineInfo, URGENCY_TEXT } from "@/lib/deadline";
 
 function JobCard({
@@ -22,12 +23,7 @@ function JobCard({
   const company = job.company;
   const deadline = job.deadline ? deadlineInfo(job.deadline) : null;
 
-  const salary =
-    job.jobType === "internship" && job.stipend
-      ? `₹${(job.stipend / 1000).toFixed(0)}k/mo`
-      : job.salaryMin
-        ? `₹${(job.salaryMin / 100000).toFixed(1)}L`
-        : null;
+  const compensation = compensationLabel(job);
 
   return (
     <div className="group flex flex-col gap-2.5 p-4 rounded-lg border border-border bg-card hover:bg-secondary/40 transition-colors">
@@ -72,8 +68,8 @@ function JobCard({
             >
           )[job.workMode] ?? job.workMode}
         </span>
-        {salary && (
-          <span className="font-medium text-foreground">{salary}</span>
+        {compensation && (
+          <span className="font-medium text-foreground">{compensation}</span>
         )}
       </div>
 

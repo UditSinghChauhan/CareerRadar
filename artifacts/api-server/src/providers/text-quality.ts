@@ -146,3 +146,33 @@ export function cleanCompanyName(
 }
 
 export const UNKNOWN_COMPANY = "Unknown Company";
+
+/** Names typed into the employer field while trying out a job board. */
+const PLACEHOLDER_WORDS = new Set([
+  "test",
+  "testing",
+  "demo",
+  "dummy",
+  "sample",
+  "xyz",
+]);
+
+/** Words that leave a placeholder a placeholder: "Test Company Pvt Ltd 2". */
+const FILLER_WORD =
+  /^(?:company|employer|account|client|organi[sz]ation|pvt|private|ltd|limited|inc|\d+)$/;
+
+/**
+ * True when nothing in the name identifies an employer: "Test", "XYZ",
+ * "Demo Company". Aggregators carry the adverts that recruiting tools post
+ * while someone tries them out, and those are not jobs.
+ *
+ * Every word has to be a placeholder or filler, so TestGorilla, Testlio and
+ * "XYZ Robotics" are employers.
+ */
+export function isPlaceholderCompany(name: string): boolean {
+  const words = name.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return (
+    words.some((w) => PLACEHOLDER_WORDS.has(w)) &&
+    words.every((w) => PLACEHOLDER_WORDS.has(w) || FILLER_WORD.test(w))
+  );
+}

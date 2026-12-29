@@ -156,6 +156,14 @@ API on the next run. Every skip is logged at INFO with its reason, because a
 sweep that silently does nothing is as hard to diagnose as one that wrongly
 does everything.
 
+**Rows stored under older rules.** The normalizer skips placeholder employers
+("Test", "XYZ") and stores no salary when a rupee figure is too small to be a
+year's pay. Dedup does not compare pay, and an aggregator row that has left the
+search results is not touched again until it ages out, so
+`repairStoredRows` (`providers/stored-rows.ts`) applies the same rules to
+stored rows after the sweeps. It is idempotent and never touches a posting a
+user captured.
+
 ## 8. Queue ranking — `queue/priority.ts`, `queue/daily-queue.repository.ts`
 
 ```

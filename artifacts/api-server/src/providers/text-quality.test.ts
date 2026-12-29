@@ -3,6 +3,7 @@ import {
   cleanCompanyName,
   cleanLongText,
   cleanText,
+  isPlaceholderCompany,
   repairMojibake,
 } from "./text-quality";
 
@@ -102,5 +103,29 @@ describe("cleanCompanyName", () => {
     expect(cleanCompanyName("")).toBeNull();
     expect(cleanCompanyName("   ")).toBeNull();
     expect(cleanCompanyName(undefined)).toBeNull();
+  });
+});
+
+describe("isPlaceholderCompany", () => {
+  it.each(["Test", "XYZ", "TEST 2", "Demo Company", "Test Company Pvt. Ltd."])(
+    "recognises %s",
+    (name) => {
+      expect(isPlaceholderCompany(name)).toBe(true);
+    },
+  );
+
+  // Employers on the live board, or shaped like them.
+  it.each([
+    "TestGorilla",
+    "Testlio",
+    "Testvox",
+    "TestoMeter EduTech",
+    "CODEMONK",
+    "XYZ Robotics",
+    "Software Testing Labs",
+    "Unknown Company",
+    "",
+  ])("leaves %j alone", (name) => {
+    expect(isPlaceholderCompany(name)).toBe(false);
   });
 });

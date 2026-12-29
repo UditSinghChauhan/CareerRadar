@@ -71,6 +71,7 @@ export class RemoteOkProvider extends AbstractProvider {
       postedDate: job.date ? new Date(job.date) : undefined,
       salaryMin: job.salary_min,
       salaryMax: job.salary_max,
+      currency: "USD",
       requiredSkills: job.tags,
       rawText: description,
     };
