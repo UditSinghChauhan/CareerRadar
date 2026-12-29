@@ -72,9 +72,9 @@
  *     Unless the year says "only" ("2026 Graduates Only"): an explicit
  *     restriction beats boilerplate, and the −40 stands.
  * Three modifiers the spec does not list, added so the ranking survives the
- * live data: a title with no engineering role noun −15, an explicitly
- * non-technical title (voice process, BPO, sales, HR, …) −20 and at most 40,
- * and an on-site
+ * live data: a title with no engineering role noun −15 and, unless it is
+ * software by another name, at most 65; an explicitly non-technical title
+ * (voice process, BPO, sales, HR, …) −20 and at most 40; and an on-site
  * posting scoped to another country (isIndia false, not remote) −25. Without
  * them "International Process Associate" internships and a Maryland SDE
  * internship both tie an India SDE internship at the 100 cap. isIndia null
@@ -221,6 +221,15 @@ const NEW_GRAD_TITLE_RE =
 const NEW_GRAD_TEXT_RE =
   /\b(freshers?|fresh[ -]graduates?|recent graduates?|new[ -]?grads?|no (prior )?experience (required|needed|necessary)|0\s*-\s*[12]\s*(years?|yrs?))\b/i;
 
+/**
+ * Software by a name ROLE_NOUN_RE does not hold ("Web Development Intern",
+ * "MERN Stack Trainee"). It only lifts UNCLEAR_ROLE_CAP. Adding these to
+ * ROLE_NOUN_RE would also admit every "SAP Consultant" with no stated
+ * experience to the early-career track.
+ */
+const SOFTWARE_HINT_RE =
+  /\b(developers|engineers|programmers|coders?|(web|app|application|game) development|web apps?|mern|mean stack|php|laravel|django|wordpress|shopify|salesforce|servicenow|sap|abap|sql|etl|power bi|linux|network(ing)?|robotics|vlsi|rtl|fpga|asic|iot|gen ?ai|llms?|cyber ?security|computer (science|applications?)|cse|bca|mca)\b/i;
+
 /** Rule 5 — an engineering role noun. Deliberately does not include bare "analyst" or "executive". */
 const ROLE_NOUN_RE =
   /\b(software|engineer(ing)?|developer|dev|sde|swe|sdet|programmer|programming|coding|full[ -]?stack|front[ -]?end|back[ -]?end|mobile|android|ios|flutter|react(js| native)?|angular|vue|node(js)?|python|java|golang|rust|kotlin|swift|typescript|javascript|c\+\+|\.net|dotnet|data (scientist|science|engineer|analyst|analytics)|machine learning|deep learning|ml|ai|nlp|computer vision|devops|sre|cloud|qa|quality assurance|test(ing|er)?|automation|embedded|firmware|systems?|platform|infrastructure|security|cyber|blockchain|web3|database|dba|api|architecture|technical|technology|it)\b/i;
@@ -232,7 +241,7 @@ const ROLE_NOUN_RE =
  * software role: see NON_TECH_CAP.
  */
 const NON_TECH_RE =
-  /\b(voice process|(international|domestic) voice|voice support|chat process|process associate|technical support|tech support|non[- ]voice|bpo|kpo|call cent(er|re)|customer (service|support|care|success)|telecall(er|ing)?|tele[- ]?sales|sales|marketing|seo|recruit(er|ing|ment)?|talent acquisition|hr|human resources|accountant|accounts|audit(or)?|payroll|procurement|purchasing|admin|receptionist|maid|driver|barber|labou?rer|chef|cook|waiter|nurse|hotel|hospitality|cashier|housekeeping|security (guard|personnel|officer|supervisor|staff)|security (&|and) investigation|loss prevention|slp|medical (recs?|records?|cod(er|ing)|billing|scribe|transcription)|content writ(er|ing)|copywriter|graphic design(er)?|video editor|social media|management trainee|project (coordinator|coordination|management)|(jr\.?|junior) operations? executive|data operator|annotat(or|ion)|data (entry|rater|labell?ing|labell?er)|rater|transcri(ber|ption)|(civil|mechanical|electrical|structural|chemical|automobile|industrial|biomedical|hvac|piping|welding|site|field service|service|maintenance|sales) engineer(s|ing)?)\b/i;
+  /\b(voice process|(international|domestic) voice|voice support|chat process|process associate|technical support|tech support|non[- ]voice|bpo|kpo|call cent(er|re)|customer (service|support|care|success)|telecall(er|ing)?|tele[- ]?sales|sales|marketing|seo|recruit(er|ing|ment)?|talent acquisition|hr|human resources|accountant|accounts|audit(or)?|payroll|procurement|purchasing|admin|receptionist|maid|driver|barber|labou?rer|chef|cook|waiter|nurse|hotel|hospitality|cashier|housekeeping|security (guard|personnel|officer|supervisor|staff)|security (&|and) investigation|loss prevention|slp|medical (recs?|records?|cod(er|ing)|billing|scribe|transcription)|content writ(er|ing)|copywriter|graphic design(er)?|(ux|ui|experience|product|visual|interior|fashion) design(er)?(?! engineer)|non[ -]+tech(nology|nical)?|(technology|tech|it|cyber|digital) risk(?! engineer)|video editor|social media|management trainee|project (coordinator|coordination|management)|(jr\.?|junior) operations? executive|data operator|annotat(or|ion)|data (entry|rater|labell?ing|labell?er)|rater|transcri(ber|ption)|(civil|mechanical|electrical|structural|chemical|automobile|industrial|biomedical|hvac|piping|welding|site|field service|service|maintenance|sales) engineer(s|ing)?)\b/i;
 
 /** Teaches or trains, so naming a language ("Python Trainer") does not make it a coding role. */
 const TEACHING_RE =
@@ -319,6 +328,16 @@ const TRACK_BASE: Record<Exclude<RelevanceTrack, "not_relevant">, number> = {
  * under the 70 a job needs to be announced (notifications/generator.ts).
  */
 const NON_TECH_CAP = 40;
+
+/**
+ * The ceiling for a title that names no software role ("Design Intern",
+ * "Business Analyst Trainee"), applied after every bonus. The −15 alone did
+ * nothing for a new posting in India: it came off 110 or more, and the clamp
+ * to 100 hid it, so a design internship scored 95 beside an SDE one at 100
+ * and took a place in Today's ten. Like NON_TECH_CAP it stays under an
+ * India software role (70) and under the 70 a job needs to be announced.
+ */
+const UNCLEAR_ROLE_CAP = 65;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -667,14 +686,17 @@ export function classifyJob(input: ClassifyJobInput): RelevanceResult {
     score -= 15;
     signals.push("no engineering role noun in title −15");
   }
+  const unclear = !roleNoun && !SOFTWARE_HINT_RE.test(title);
+  const cap = nonTech ? NON_TECH_CAP : unclear ? UNCLEAR_ROLE_CAP : 100;
   if (nonTech) {
     score -= 20;
     signals.push("non-technical role in title −20");
-    if (score > NON_TECH_CAP) {
-      signals.push(`non-technical role, capped at ${NON_TECH_CAP}`);
+    if (score > cap) {
+      signals.push(`non-technical role, capped at ${cap}`);
     }
+  } else if (unclear && score > cap) {
+    signals.push(`no software role in title, capped at ${cap}`);
   }
-  const cap = nonTech ? NON_TECH_CAP : 100;
 
   const byBatch: RelevanceResult["byBatch"] = {};
   for (const y of scoredBatches(now)) {

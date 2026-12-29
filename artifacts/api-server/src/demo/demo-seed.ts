@@ -16,12 +16,13 @@
  * (providers/text-quality.ts), or whose employer is unknown or a
  * placeholder, are passed over: rows stored before that cleanup existed stay
  * in the jobs table until their next sync, and the demo is the first thing a
- * visitor sees.
+ * visitor sees. So are roles that say they are unpaid.
  *
- * It rebuilds the applications and bookmarks when the newest one is older
- * than REFRESH_AFTER_MS, so the dates stay recent and closed postings drop
- * out. Only DEMO_CLERK_USER_ID's rows are ever touched, inside a transaction
- * that holds an advisory lock, so two visitors arriving together seed once.
+ * It rebuilds the applications and bookmarks for the first visitor of each
+ * day in India, the day the dashboard counts by, so "applications today" is
+ * never left at zero and closed postings drop out. Only DEMO_CLERK_USER_ID's
+ * rows are ever touched, inside a transaction that holds an advisory lock, so
+ * two visitors arriving together seed once.
  */
 import { and, desc, eq, max, sql } from "drizzle-orm";
 import {
@@ -45,8 +46,9 @@ import { studentScore } from "../relevance/student-score";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
-/** Under a day, so "applied today" is today for whoever opens the demo. */
-export const REFRESH_AFTER_MS = 20 * HOUR;
+/** The demo's settings row below says Asia/Kolkata, which has no DST. */
+const TIME_ZONE = "Asia/Kolkata";
+const TIME_ZONE_OFFSET = 5.5 * HOUR;
 /** Postings left for Today's ten before any are used for applications. */
 const KEEP_FOR_QUEUE = 25;
 
@@ -134,20 +136,16 @@ export async function ensureDemoAccount(
     }
     await tx
       .insert(settingsTable)
-      .values({ clerkId, dailyApplicationTarget: 10, timezone: "Asia/Kolkata" })
+      .values({ clerkId, dailyApplicationTarget: 10, timezone: TIME_ZONE })
       .onConflictDoNothing({ target: settingsTable.clerkId });
 
-    // 2. Fresh enough already? Then leave the history alone.
+    // 2. Already rebuilt today? Then leave the history alone.
     const [{ newest } = { newest: null }] = await tx
       .select({ newest: max(applicationsTable.createdAt) })
       .from(applicationsTable)
       .where(eq(applicationsTable.clerkId, clerkId));
-    if (
-      newest &&
-      now.getTime() - new Date(newest).getTime() < REFRESH_AFTER_MS
-    ) {
-      return "fresh";
-    }
+    const midnight = startOfDay(now);
+    if (newest && new Date(newest) >= midnight) return "fresh";
 
     // 3. Rebuild the history from today's live postings.
     await tx
@@ -194,10 +192,7 @@ export async function ensureDemoAccount(
       await tx.insert(applicationsTable).values(
         forApplications.map((job, i) => {
           const stage = STAGES[i]!;
-          const at =
-            stage.daysAgo === null
-              ? null
-              : new Date(now.getTime() - stage.daysAgo * DAY);
+          const at = appliedAt(stage.daysAgo, now, midnight);
           return {
             clerkId,
             jobId: job.id,
@@ -221,13 +216,34 @@ export async function ensureDemoAccount(
   });
 }
 
-/** True when the posting would show exactly as stored, with a real employer. */
+/** Midnight in India on the day `now` falls in. */
+function startOfDay(now: Date): Date {
+  const local = now.getTime() + TIME_ZONE_OFFSET;
+  return new Date(local - (local % DAY) - TIME_ZONE_OFFSET);
+}
+
+/** Under a day ago is meant as today, however soon after midnight it is. */
+function appliedAt(
+  daysAgo: number | null,
+  now: Date,
+  midnight: Date,
+): Date | null {
+  if (daysAgo === null) return null;
+  const at = new Date(now.getTime() - daysAgo * DAY);
+  return daysAgo < 1 && at < midnight ? midnight : at;
+}
+
+/**
+ * True when the posting would show exactly as stored, with a real employer,
+ * and is not one a student would skip on sight.
+ */
 export function readsClean(job: {
   title: string;
   companyName: string;
 }): boolean {
   return (
     cleanText(job.title) === job.title &&
+    !/\bunpaid\b/i.test(job.title) &&
     job.companyName !== UNKNOWN_COMPANY &&
     !isPlaceholderCompany(job.companyName) &&
     cleanCompanyName(job.companyName) === job.companyName

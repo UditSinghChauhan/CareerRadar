@@ -21,11 +21,12 @@ import {
   profilesTable,
 } from "@workspace/db";
 import { getTestDb, truncateAll, type TestDb } from "../test/pglite";
-import { ensureDemoAccount, readsClean, REFRESH_AFTER_MS } from "./demo-seed";
+import { ensureDemoAccount, readsClean } from "./demo-seed";
 
 const DEMO = "user_demo_account";
 const OTHER = "user_real_student";
 const NOW = new Date("2026-11-21T10:00:00Z");
+const DAY = 24 * 3_600_000;
 let testDb: TestDb;
 
 beforeAll(async () => {
@@ -124,11 +125,27 @@ describe("ensureDemoAccount", () => {
     ).toBe("fresh");
     expect((await appsOf(DEMO)).map((a) => a.id).sort()).toEqual(first);
 
-    const later = new Date(NOW.getTime() + REFRESH_AFTER_MS + 3_600_000);
+    const later = new Date(NOW.getTime() + DAY);
     expect(await ensureDemoAccount(DEMO, later)).toBe("seeded");
     const second = await appsOf(DEMO);
     expect(second.map((a) => a.id).sort()).not.toEqual(first);
     expect(second).toHaveLength(first.length);
+  });
+
+  it("has two applications today for a visitor just after midnight in India", async () => {
+    // 23:30 and then 00:15 IST. The dashboard counts Indian days, so an
+    // evening's history read "0 / 10 applications today" until the afternoon.
+    await ensureDemoAccount(DEMO, new Date("2026-11-21T18:00:00Z"));
+    const midnight = new Date("2026-11-21T18:30:00Z");
+    const visit = new Date("2026-11-21T18:45:00Z");
+
+    expect(await ensureDemoAccount(DEMO, visit)).toBe("seeded");
+
+    const today = (await appsOf(DEMO)).filter(
+      (a) => a.appliedDate && a.appliedDate >= midnight,
+    );
+    expect(today).toHaveLength(2);
+    expect(today.every((a) => a.appliedDate! <= visit)).toBe(true);
   });
 
   it("passes over postings with a damaged title or a broken employer", async () => {
@@ -196,10 +213,7 @@ describe("ensureDemoAccount", () => {
     await db.insert(bookmarksTable).values({ clerkId: OTHER, jobId: job!.id });
 
     await ensureDemoAccount(DEMO, NOW);
-    await ensureDemoAccount(
-      DEMO,
-      new Date(NOW.getTime() + 2 * REFRESH_AFTER_MS),
-    );
+    await ensureDemoAccount(DEMO, new Date(NOW.getTime() + 2 * DAY));
 
     expect(await appsOf(OTHER)).toHaveLength(1);
     const [other] = await db
@@ -239,6 +253,15 @@ describe("readsClean", () => {
   it("rejects a placeholder employer, which the demo once made a dream company", () => {
     expect(
       readsClean({ title: "Java Developer fresher", companyName: "Test" }),
+    ).toBe(false);
+  });
+
+  it("rejects a role that says it is unpaid", () => {
+    expect(
+      readsClean({
+        title: "Java Spring Boot Developer Intern (Unpaid)",
+        companyName: "Clean Employer",
+      }),
     ).toBe(false);
   });
 });
