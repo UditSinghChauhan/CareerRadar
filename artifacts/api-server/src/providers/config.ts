@@ -760,11 +760,11 @@ const ALL_CONFIGS: EnabledConfig[] = [
 
   {
     // LIVE 2026-07-10: 121 total jobs; ~41 in India (Bengaluru, Chennai, Hyderabad).
-    // SmartRecruiters provider already sets country from location.country field.
     companySlug: "freshworks",
     providerName: "smartrecruiters",
     providerId: "Freshworks",
     enabled: true,
+    extra: { filterCountry: "India" },
     note: "VERIFIED 2026-09-14 — 139 live postings on SmartRecruiters (was 121 on 2026-07-10). Chennai/Bengaluru/Hyderabad.",
   },
 

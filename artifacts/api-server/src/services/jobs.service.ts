@@ -122,6 +122,7 @@ export const jobsService = {
       // generator can run a saved search through exactly this code path rather
       // than a second, subtly different one.
       createdAfter: parseDate(rawQuery.createdAfter),
+      postedAfter: parseDate(rawQuery.postedAfter),
       isIndia: parseBoolean(rawQuery.isIndia),
       isRemote: parseBoolean(rawQuery.isRemote),
       locations: parseList(rawQuery.locations),

@@ -68,9 +68,18 @@ function getInitials(name: string): string {
     .toUpperCase();
 }
 
-function isNewToday(createdAt: string): boolean {
-  const ageMs = Date.now() - new Date(createdAt).getTime();
-  return ageMs < 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Reached CareerRadar in the last day, and was posted within the week: the
+ * first sync of a newly added company brings in postings that are months old.
+ */
+function isNewToday(job: Pick<Job, "createdAt" | "postedDate">): boolean {
+  const ageMs = (iso: string) => Date.now() - new Date(iso).getTime();
+  return (
+    ageMs(job.createdAt) < DAY_MS &&
+    (!job.postedDate || ageMs(job.postedDate) < 7 * DAY_MS)
+  );
 }
 
 function formatRelativeTime(iso: string | null | undefined): string {
@@ -178,7 +187,7 @@ function JobCardImpl({
 
   const compensation = compensationLabel(job);
   const deadline = parseDeadline(job.deadline);
-  const jobIsNewToday = isNewToday(job.createdAt);
+  const jobIsNewToday = isNewToday(job);
   const platform = job.sourcePlatform ?? null;
   const isEmployersBoard = platform !== null && EMPLOYER_BOARDS.has(platform);
   const platformLabel = platform ? (SOURCE_LABELS[platform] ?? platform) : null;

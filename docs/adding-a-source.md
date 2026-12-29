@@ -67,7 +67,7 @@ Open `artifacts/api-server/src/providers/catalog.ts` and append an entry to `COM
 
 ```typescript
 {
-  slug: "acme",                             // must match companiesTable.slug in DB
+  slug: "acme",                             // the company's slug in the DB
   name: "Acme Corp",
   provider: "greenhouse",                   // from Step 1
   providerId: "acmecorp",                   // the token/slug you verified in Step 2
@@ -91,7 +91,7 @@ Open `artifacts/api-server/src/providers/config.ts` and add an entry under the a
 ```typescript
 {
   // VERIFIED YYYY-MM-DD: N jobs returned.
-  companySlug: "acme",              // must match catalog.ts slug and DB companies.slug
+  companySlug: "acme",              // must match the slug in catalog.ts
   providerName: "greenhouse",
   providerId: "acmecorp",           // the ATS-specific token/slug
   enabled: true,
@@ -103,34 +103,9 @@ To add a source in **monitoring mode** (watch it, don't sync yet), set `enabled:
 
 ---
 
-## Step 5 — Add the company to the database
+## Step 5 — Nothing to add to the database
 
-The normalizer matches fetched jobs to companies by `slug`. If the company isn't in the DB, all jobs are dropped with a `WARN` log.
-
-**Option A — Run the seed script** (if you added the company to `seed.ts`):
-```bash
-pnpm --filter @workspace/api-server run seed
-```
-
-**Option B — Insert directly** (fastest for a single company):
-```bash
-cd artifacts/api-server
-npx tsx --tsconfig tsconfig.json - << 'EOF'
-import { db, companiesTable } from "@workspace/db";
-await db.insert(companiesTable).values({
-  name: "Acme Corp",
-  slug: "acme",
-  website: "https://acme.com",
-  industry: "Technology",
-  size: "medium",
-  type: "product",
-}).onConflictDoNothing();
-console.log("Done");
-process.exit(0);
-EOF
-```
-
-Also add the company to `artifacts/api-server/src/seed/seed.ts` so it survives a full re-seed.
+The first sync creates the company's row, named as in `catalog.ts`. A company that already has a row keeps the name it has. `config.test.ts` fails when an enabled company has no catalog entry, because its jobs would all be dropped.
 
 ---
 
@@ -180,8 +155,8 @@ A successful result looks like:
 |---|---|---|
 | `status: "pending"` | Scheduler hasn't run yet | Trigger `POST /api/sync/all` as the owner (`OWNER_CLERK_USER_ID`) or restart server |
 | `status: "failing"` | Last sync returned an error | Check `lastError` field; re-verify endpoint with `curl` |
-| Jobs fetched but `jobsInDb: 0` | Company slug not in DB | Complete Step 5 |
-| `WARN: Skipping job — companySlug not found in DB` | Same as above | Complete Step 5 |
+| Jobs fetched but `jobsInDb: 0` | Company not in `catalog.ts` | Complete Step 3 |
+| `WARN: Skipping job — companySlug is not in the DB` | Same as above | Complete Step 3 |
 | `status: "broken"` | Endpoint returns 404 | Company may have migrated ATS; re-check careers page. If it has, move its config and add the old board to `RETIRED_BOARDS` in `config.ts`, so its old jobs close |
 | `status: "auth-required"` | Endpoint returns 401 | Provider requires auth; wait for public API or skip |
 | Endpoint works but `total: 0` | No open roles right now | Set `enabled: false`; re-enable when hiring |
