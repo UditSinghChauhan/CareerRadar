@@ -103,15 +103,29 @@ export abstract class CompanyCareersProvider extends AbstractProvider {
 interface SmartRecruitersPosting {
   id: string;
   name: string;
-  location: { city?: string; country?: string; remote?: boolean };
+  /** `country` is a two-letter code: "in". */
+  location?: { city?: string; country?: string; remote?: boolean };
   department?: { label: string };
   typeOfEmployment?: { label: string };
-  jobAd?: { sections?: { jobDescription?: { text?: string } } };
+  releasedDate?: string;
+  /** This posting in the API, which answers with JSON. Not a page to apply on. */
   ref: string;
 }
 
 interface SmartRecruitersResponse {
+  totalFound: number;
   content: SmartRecruitersPosting[];
+}
+
+/** The most the API returns at once. */
+const PAGE_SIZE = 100;
+
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+/** "in" → "India". Anything that isn't a two-letter code comes back as it was. */
+function countryName(code: string | undefined): string | undefined {
+  if (!code) return undefined;
+  return /^[a-z]{2}$/i.test(code) ? regionNames.of(code.toUpperCase()) : code;
 }
 
 export class SmartRecruitersProvider extends AbstractProvider {
@@ -122,18 +136,41 @@ export class SmartRecruitersProvider extends AbstractProvider {
   protected async doFetch(
     config: CompanyProviderConfig,
   ): Promise<ProviderJob[]> {
-    const url = `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(config.providerId)}/postings?status=PUBLISHED&limit=100`;
-    const data = await httpGet<SmartRecruitersResponse>(url);
-    return data.content.map((p) => this.normalize(p, config));
+    const postings = await this.fetchAllPages(config.providerId);
+    const jobs = postings.map((p) => this.normalize(p, config));
+
+    const filterCountry = config.extra?.filterCountry as string | undefined;
+    return filterCountry
+      ? jobs.filter((j) => j.country === filterCountry)
+      : jobs;
+  }
+
+  /**
+   * Every open posting, not only the first page: the last-seen sweep closes
+   * whatever a run doesn't list, so a cut-off list closes jobs that are open.
+   */
+  private async fetchAllPages(
+    companyId: string,
+  ): Promise<SmartRecruitersPosting[]> {
+    // Keyed by id: a job published mid-run moves the last one of a page onto
+    // the next.
+    const byId = new Map<string, SmartRecruitersPosting>();
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const { content, totalFound } = await httpGet<SmartRecruitersResponse>(
+        `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(companyId)}/postings?status=PUBLISHED&limit=${PAGE_SIZE}&offset=${offset}`,
+      );
+      for (const posting of content) byId.set(posting.id, posting);
+      if (content.length === 0 || offset + PAGE_SIZE >= totalFound) break;
+    }
+    return [...byId.values()];
   }
 
   private normalize(
     p: SmartRecruitersPosting,
     config: CompanyProviderConfig,
   ): ProviderJob {
-    const city = p.location?.city ?? "";
-    const country = p.location?.country ?? "";
-    const locationStr = [city, country].filter(Boolean).join(", ");
+    const country = countryName(p.location?.country);
+    const locationStr = [p.location?.city, country].filter(Boolean).join(", ");
 
     return {
       externalId: p.id,
@@ -142,14 +179,15 @@ export class SmartRecruitersProvider extends AbstractProvider {
       title: p.name,
       department: p.department?.label,
       location: locationStr || undefined,
-      country: country || undefined,
+      country,
       workMode: p.location?.remote ? "remote" : this.inferWorkMode(locationStr),
       jobType: this.inferJobType(
         p.name + " " + (p.typeOfEmployment?.label ?? ""),
       ),
-      description: p.jobAd?.sections?.jobDescription?.text,
+      // The row's identity, so it stays what stored rows already hold.
       sourceUrl: p.ref,
-      applyUrl: p.ref,
+      applyUrl: `https://jobs.smartrecruiters.com/${encodeURIComponent(config.providerId)}/${p.id}`,
+      postedDate: p.releasedDate ? new Date(p.releasedDate) : undefined,
     };
   }
 }
